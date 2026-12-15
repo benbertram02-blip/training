@@ -78,3 +78,9 @@ dauerhafte Änderungen als `schedule`-Eintrag „ab Woche X“ in der Einheit. L
 - `npm audit` meldet 4 mittlere Lücken in `glob`/`minimatch` über `workbox-build`. Das läuft nur beim
   Bauen auf eigenen Dateien, nichts davon landet in der App. Bei neuen vite-plugin-pwa-Versionen prüfen.
 - TypeScript bleibt auf 6.0.x, weil typescript-eslint 7.x noch nicht unterstützt.
+- Selten genutzte Seiten (Fortschritt, Plan, Datensicherung) werden per `lazy()` nachgeladen. Der Service Worker
+  speichert alle Teile vorab, offline geht also alles (Test: `e2e/offline.spec.ts`). zod steckt nur im
+  Datensicherungs-Teil (`src/db/importFile.ts`), nicht im Startcode.
+- iPhone: Die installierte App (Home-Bildschirm) hat einen eigenen Speicher, getrennt von Safari. Darauf wird in
+  „Mehr“ hingewiesen.
+- Der Update-Hinweis (`src/ui/UpdateBanner.tsx`) ist nicht automatisch getestet (bräuchte zwei Builds).

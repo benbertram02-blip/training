@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { completeSet, updateSet } from '../domain/session';
 import { applyMove } from '../domain/week';
-import { exportAll, importAll, parseImport, serializeExport } from './backup';
+import { exportAll, importAll, serializeExport } from './backup';
+import { parseImport } from './importFile';
 import type { AppDB } from './db';
 import { TABLES } from './db';
 import {

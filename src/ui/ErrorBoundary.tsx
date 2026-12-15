@@ -1,6 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { exportAll, serializeExport } from '../db/backup';
 import { db } from '../db/instance';
+import { backupFileName } from '../domain/report';
+import { todayLocal } from '../lib/date';
+import { shareOrDownload } from './share';
 
 interface State {
   error: Error | null;
@@ -21,15 +24,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   private exportData = async () => {
     try {
       const text = serializeExport(await exportAll(db));
-      const blob = new Blob([text], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `training-backup-notfall-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      await shareOrDownload(backupFileName(todayLocal(), 'json'), text, 'application/json');
     } catch {
-      alert('Export hat leider nicht geklappt.');
+      alert('Die Sicherung hat leider nicht geklappt.');
     }
   };
 

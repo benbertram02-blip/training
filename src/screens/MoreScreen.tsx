@@ -7,6 +7,7 @@ import { daysAgoText } from '../domain/report';
 import { diffDays, formatDate, todayLocal } from '../lib/date';
 import { formatKg, parseDecimal } from '../lib/format';
 import { Button, Card, Eyebrow, Toggle } from '../ui/components';
+import { devicePlatform, isStandalone, useInstallPrompt } from '../ui/install';
 import { go, paths } from '../ui/router';
 import { useToast } from '../ui/toast';
 
@@ -28,6 +29,8 @@ export function MoreScreen() {
   return (
     <div className="pt-safe mx-auto max-w-md px-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
       <h1 className="pt-5 pb-3 text-[32px] font-bold tracking-tight">Mehr</h1>
+
+      {!isStandalone() && <InstallCard />}
 
       <Card>
         <Eyebrow>Körpergewicht</Eyebrow>
@@ -100,5 +103,45 @@ export function MoreScreen() {
         </Button>
       </Card>
     </div>
+  );
+}
+
+function InstallCard() {
+  const platform = devicePlatform();
+  const install = useInstallPrompt();
+  const toast = useToast();
+  return (
+    <Card className="mb-3 ring-1 ring-accent/40">
+      <Eyebrow>Als App installieren</Eyebrow>
+      {platform === 'ios' ? (
+        <>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+            <li>Diese Seite in Safari öffnen.</li>
+            <li>Auf das Teilen-Symbol tippen (Quadrat mit Pfeil nach oben).</li>
+            <li>„Zum Home-Bildschirm“ wählen, dann „Hinzufügen“.</li>
+          </ol>
+          <p className="mt-2 rounded-xl bg-warm-soft px-3 py-2 text-[14px] text-warm">
+            Wichtig: Die installierte App hat auf dem iPhone einen eigenen Speicher. Was du hier im Browser einträgst, ist
+            dort nicht zu sehen. Also zuerst installieren – oder vorher sichern und in der App einlesen.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-[15px]">
+            In Chrome oben rechts auf das Menü ⋮ tippen, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“.
+          </p>
+          {install && (
+            <Button
+              variant="primary"
+              className="mt-3 w-full"
+              onClick={() => void install().then((ok) => ok && toast('Installiert – öffne die App jetzt vom Startbildschirm'))}
+            >
+              Jetzt installieren
+            </Button>
+          )}
+        </>
+      )}
+      <p className="mt-2 text-[13px] text-muted">Danach startet sie wie eine normale App, im Vollbild und auch ohne Internet.</p>
+    </Card>
   );
 }

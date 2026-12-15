@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { importAll, makeExportFile, parseImport, readAll, serializeExport, type ParseResult } from '../db/backup';
+import { importAll, makeExportFile, readAll, serializeExport } from '../db/backup';
+import { parseImport, type ParseResult } from '../db/importFile';
 import { db } from '../db/instance';
 import { updateSettings } from '../db/repo';
 import { backupFileName, claudeText, daysAgoText, toCsv } from '../domain/report';

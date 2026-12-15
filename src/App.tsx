@@ -1,26 +1,33 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { db } from './db/instance';
 import { activeSession } from './db/repo';
 import { MoreScreen } from './screens/MoreScreen';
 import { Onboarding } from './screens/Onboarding';
-import { ExerciseScreen } from './screens/ExerciseScreen';
-import { BackupScreen } from './screens/BackupScreen';
-import { CatalogScreen, PlanScreen, TemplateScreen } from './screens/PlanScreens';
-import { ProgressScreen } from './screens/ProgressScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WeekScreen } from './screens/WeekScreen';
 import { SummaryScreen } from './screens/workout/SummaryScreen';
 import { WorkoutScreen } from './screens/workout/WorkoutScreen';
 import { go, paths, tabOf, useRoute } from './ui/router';
 import { TabBar } from './ui/TabBar';
+import { UpdateBanner } from './ui/UpdateBanner';
 import { ToastProvider } from './ui/toast';
+
+// Selten genutzte Seiten erst bei Bedarf laden (offline trotzdem verfügbar, alles ist vorab gespeichert).
+const ProgressScreen = lazy(() => import('./screens/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
+const ExerciseScreen = lazy(() => import('./screens/ExerciseScreen').then((m) => ({ default: m.ExerciseScreen })));
+const BackupScreen = lazy(() => import('./screens/BackupScreen').then((m) => ({ default: m.BackupScreen })));
+const PlanScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.PlanScreen })));
+const TemplateScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.TemplateScreen })));
+const CatalogScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.CatalogScreen })));
 
 let resumeChecked = false;
 
 export function App() {
   const route = useRoute();
   const settings = useLiveQuery(async () => (await db.settings.get('app')) ?? null, []);
+  // Gibt es ein laufendes Training? Dann kein Update-Hinweis.
+  const training = useLiveQuery(async () => (await activeSession(db)) !== undefined, [], true);
 
   // Design umschalten und für den nächsten Start merken (kein Aufblitzen).
   const theme = settings?.theme ?? 'dark';
@@ -102,7 +109,10 @@ export function App() {
 
   return (
     <ToastProvider>
-      <div className="mx-auto min-h-dvh max-w-md">{screen}</div>
+      <UpdateBanner blocked={training || route.name === 'workout' || route.name === 'edit'} />
+      <div className="mx-auto min-h-dvh max-w-md">
+        <Suspense fallback={<div className="h-dvh" />}>{screen}</Suspense>
+      </div>
       {withTabs && <TabBar route={route} />}
     </ToastProvider>
   );
