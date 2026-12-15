@@ -4,6 +4,12 @@ import { App } from './App';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import './index.css';
 
+// Browser bitten, die Daten nicht bei Speichermangel zu löschen (fragt nicht nach, wo er selbst entscheidet).
+void navigator.storage
+  ?.persisted?.()
+  .then((p) => (p ? true : navigator.storage.persist()))
+  .catch(() => undefined);
+
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(

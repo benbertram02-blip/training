@@ -10,6 +10,7 @@ export type Route =
   | { name: 'exercise'; id: string }
   | { name: 'more' }
   | { name: 'plan' }
+  | { name: 'backup' }
   | { name: 'template'; id: string }
   | { name: 'catalog'; id: string }
   | { name: 'workout'; id: string }
@@ -32,6 +33,7 @@ export function parseHash(hash: string): Route {
     case 'mehr':
       if (b === 'plan' && c) return { name: 'template', id: dec(c) };
       if (b === 'plan') return { name: 'plan' };
+      if (b === 'sicherung') return { name: 'backup' };
       if (b === 'uebung' && c) return { name: 'catalog', id: dec(c) };
       return { name: 'more' };
     case 'training':
@@ -58,6 +60,7 @@ export const paths = {
   exercise: (id: string) => `/fortschritt/uebung/${enc(id)}`,
   more: '/mehr',
   plan: '/mehr/plan',
+  backup: '/mehr/sicherung',
   template: (id: string) => `/mehr/plan/${enc(id)}`,
   catalog: (id: string) => `/mehr/uebung/${enc(id)}`,
   workout: (id: string) => `/training/${enc(id)}`,
@@ -78,6 +81,7 @@ export function tabOf(route: Route): 'today' | 'week' | 'progress' | 'more' | nu
       return 'progress';
     case 'more':
     case 'plan':
+    case 'backup':
       return 'more';
     default:
       return null;

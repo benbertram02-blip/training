@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, claudeText, setsText, toCsv } from './report';
+import { backupFileName, backupReminder, claudeText, daysAgoText, setsText, toCsv } from './report';
 import type { Session, SessionExercise, SetEntry } from './types';
 
 let n = 0;
@@ -114,5 +114,24 @@ describe('CSV', () => {
 
   it('Dateinamen', () => {
     expect(backupFileName('2026-12-15', 'json')).toBe('training-sicherung-2026-12-15.json');
+  });
+});
+
+describe('Erinnerung an die Sicherung', () => {
+  const day = (d: string, t = '12:00') => Date.parse(`${d}T${t}:00+01:00`);
+  it('erst nach 14 Tagen, nur mit Trainings', () => {
+    const base = { createdAt: day('2026-11-01'), hasData: true };
+    expect(backupReminder({ ...base, lastBackupAt: day('2026-12-02'), now: day('2026-12-15') })).toBeNull();
+    expect(backupReminder({ ...base, lastBackupAt: day('2026-12-01', '23:30'), now: day('2026-12-15', '00:10') })).toEqual({
+      days: 14,
+      never: false,
+    });
+    expect(backupReminder({ ...base, lastBackupAt: null, now: day('2026-12-15') })).toEqual({ days: 44, never: true });
+    expect(backupReminder({ ...base, hasData: false, lastBackupAt: null, now: day('2026-12-15') })).toBeNull();
+  });
+  it('Text', () => {
+    expect(daysAgoText(0)).toBe('heute');
+    expect(daysAgoText(1)).toBe('gestern');
+    expect(daysAgoText(16)).toBe('vor 16 Tagen');
   });
 });

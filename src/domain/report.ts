@@ -1,5 +1,6 @@
 import {
   addDays,
+  todayLocal,
   diffDays,
   formatDate,
   formatDuration,
@@ -211,4 +212,26 @@ export function toCsv(sessions: readonly Session[], runLogs: readonly RunLog[]):
 /** Dateiname mit Datum, z. B. training-sicherung-2026-12-15.json */
 export function backupFileName(today: LocalDate, ext: 'json' | 'csv'): string {
   return ext === 'json' ? `training-sicherung-${today}.json` : `training-export-${today}.csv`;
+}
+
+/** Tage seit der letzten Sicherung – oder null, wenn (noch) keine Erinnerung nötig ist. */
+export function backupReminder(opts: {
+  lastBackupAt: number | null;
+  createdAt: number;
+  hasData: boolean;
+  now: number;
+  afterDays?: number;
+}): { days: number; never: boolean } | null {
+  if (!opts.hasData) return null;
+  const since = opts.lastBackupAt ?? opts.createdAt;
+  const days = diffDays(todayLocal(since), todayLocal(opts.now));
+  if (days < (opts.afterDays ?? 14)) return null;
+  return { days, never: opts.lastBackupAt === null };
+}
+
+/** "heute", "gestern", "vor 5 Tagen" */
+export function daysAgoText(days: number): string {
+  if (days <= 0) return 'heute';
+  if (days === 1) return 'gestern';
+  return `vor ${days} Tagen`;
 }

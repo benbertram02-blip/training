@@ -8,25 +8,39 @@ import { CURRENT_DB_VERSION, TABLES } from './db';
  * Geht dabei etwas schief, bleibt die Datenbank unverändert.
  */
 
+export type AllData = ExportFile['data'];
+
+/** Alle Tabellen lesen (ohne eigene Transaktion, damit es auch in useLiveQuery geht). */
+export async function readAll(db: AppDB): Promise<AllData> {
+  const [settings, exercises, templates, sessions, bodyweights, weekPlans, runLogs] = await Promise.all([
+    db.settings.toArray(),
+    db.exercises.toArray(),
+    db.templates.toArray(),
+    db.sessions.toArray(),
+    db.bodyweights.toArray(),
+    db.weekPlans.toArray(),
+    db.runLogs.toArray(),
+  ]);
+  return { settings, exercises, templates, sessions, bodyweights, weekPlans, runLogs };
+}
+
+/**
+ * Sicherungsdatei bauen. Der Zeitpunkt der Sicherung steht schon in der Datei,
+ * damit nach dem Einlesen nicht sofort wieder die Erinnerung kommt.
+ */
+export function makeExportFile(data: AllData, now: number): ExportFile {
+  return {
+    app: 'training-app',
+    format: 1,
+    exportedAt: new Date(now).toISOString(),
+    dbVersion: CURRENT_DB_VERSION,
+    data: { ...data, settings: data.settings.map((s) => ({ ...s, lastBackupAt: now })) },
+  };
+}
+
 export async function exportAll(db: AppDB, now: number = Date.now()): Promise<ExportFile> {
-  return db.transaction('r', TABLES.map((t) => db.table(t)), async () => {
-    const [settings, exercises, templates, sessions, bodyweights, weekPlans, runLogs] = await Promise.all([
-      db.settings.toArray(),
-      db.exercises.toArray(),
-      db.templates.toArray(),
-      db.sessions.toArray(),
-      db.bodyweights.toArray(),
-      db.weekPlans.toArray(),
-      db.runLogs.toArray(),
-    ]);
-    return {
-      app: 'training-app',
-      format: 1,
-      exportedAt: new Date(now).toISOString(),
-      dbVersion: CURRENT_DB_VERSION,
-      data: { settings, exercises, templates, sessions, bodyweights, weekPlans, runLogs },
-    } satisfies ExportFile;
-  });
+  const data = await db.transaction('r', TABLES.map((t) => db.table(t)), () => readAll(db));
+  return makeExportFile(data, now);
 }
 
 export function serializeExport(file: ExportFile): string {

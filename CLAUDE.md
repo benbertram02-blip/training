@@ -36,6 +36,9 @@ src/
     progression.ts Steigerungsvorschlag
     load.ts        Körpergewicht, Gesamtgewicht, Epley-1RM
     schema.ts      zod-Prüfung für Import
+    stats.ts       Fortschritt: Verlauf je Übung, Trend, Sätze pro Muskel, Laufstatistik
+    plan.ts        Plan bearbeiten (Grenzen für Sätze, Wdh., Pausen)
+    report.ts      CSV, Text „Für Claude“, Erinnerung an die Sicherung
   db/         Dexie-Datenbank, Zugriffe (repo.ts), Sicherung (backup.ts)
   ui/ screens/ React-Oberfläche
 e2e/          Playwright: Abläufe + Screenshots (feste Uhrzeit per page.clock, Ordner screenshots/)

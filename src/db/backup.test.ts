@@ -72,7 +72,9 @@ describe('Sicherung', () => {
     expect(parsed.summary.firstDate).toBe('2026-12-14');
     await importAll(db, parsed.file);
 
-    expect(await snapshot()).toEqual(before);
+    // Einziger Unterschied: In der Datei steht schon der Zeitpunkt dieser Sicherung.
+    const settings = before.settings as Array<Record<string, unknown>>;
+    expect(await snapshot()).toEqual({ ...before, settings: settings.map((x) => ({ ...x, lastBackupAt: 9999 })) });
   });
 
   it('eine beschädigte Datei verändert nichts', async () => {

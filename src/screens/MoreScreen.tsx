@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { db } from '../db/instance';
 import { addBodyweight, updateSettings } from '../db/repo';
 import { bodyweightAt } from '../domain/load';
-import { formatDate, todayLocal } from '../lib/date';
+import { daysAgoText } from '../domain/report';
+import { diffDays, formatDate, todayLocal } from '../lib/date';
 import { formatKg, parseDecimal } from '../lib/format';
 import { Button, Card, Eyebrow, Toggle } from '../ui/components';
 import { go, paths } from '../ui/router';
@@ -84,7 +85,19 @@ export function MoreScreen() {
 
       <Card className="mt-3">
         <Eyebrow>Datensicherung</Eyebrow>
-        <p className="mt-1 text-[15px] text-muted">Export, Import und „Für Claude kopieren“ kommen im nächsten Schritt.</p>
+        <p className="mt-1 text-[15px]">
+          Letzte Sicherung:{' '}
+          {settings?.lastBackupAt ? (
+            <strong>
+              {daysAgoText(diffDays(todayLocal(settings.lastBackupAt), today))} ({formatDate(todayLocal(settings.lastBackupAt))})
+            </strong>
+          ) : (
+            <strong>noch keine</strong>
+          )}
+        </p>
+        <Button className="mt-2 w-full" onClick={() => go(paths.backup)}>
+          Sichern, einlesen, für Claude kopieren
+        </Button>
       </Card>
     </div>
   );

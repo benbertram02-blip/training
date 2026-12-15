@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { db } from '../db/instance';
 import { addTemplate, changeTemplate, deleteExerciseIfUnused, saveExercise } from '../db/repo';
 import {
@@ -19,28 +19,10 @@ import { formatDuration, todayLocal, WEEKDAY_LONG, WEEKDAY_SHORT, weekStartOf, t
 import { formatKg } from '../lib/format';
 import { Button, Card, Eyebrow, MenuItem, Sheet, Stepper, TextField, Toggle } from '../ui/components';
 import { useBusy } from '../ui/hooks';
-import { IconArrowRight, IconBack, IconCheck, IconDown, IconPlus, IconTrash, IconUp } from '../ui/icons';
+import { IconArrowRight, IconCheck, IconDown, IconPlus, IconTrash, IconUp } from '../ui/icons';
+import { Page } from '../ui/Page';
 import { back, go, paths } from '../ui/router';
 import { useToast } from '../ui/toast';
-
-function Page({ title, backTo, children }: { title: string; backTo: string; children: ReactNode }) {
-  return (
-    <div className="pt-safe px-4 pb-[calc(env(safe-area-inset-bottom)+96px)]">
-      <header className="flex items-center gap-1 pt-3 pb-2">
-        <button
-          type="button"
-          onClick={() => back(backTo)}
-          aria-label="Zurück"
-          className="-ml-2 grid h-12 w-12 shrink-0 place-items-center rounded-full active:bg-surface-2"
-        >
-          <IconBack />
-        </button>
-        <h1 className="min-w-0 truncate text-[22px] leading-tight font-bold">{title}</h1>
-      </header>
-      <div className="space-y-3">{children}</div>
-    </div>
-  );
-}
 
 const thisWeek = () => weekStartOf(todayLocal());
 

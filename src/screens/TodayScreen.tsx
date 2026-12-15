@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/instance';
 import { activeSession, loadAround, loadWeek, startSession } from '../db/repo';
+import { backupReminder, daysAgoText } from '../domain/report';
 import { RACE_DATE } from '../domain/runPlan';
 import { workSetCount } from '../domain/session';
 import type { Exercise, Session, Template } from '../domain/types';
@@ -41,7 +42,7 @@ export function TodayScreen() {
   const [busy, run] = useBusy();
 
   const data = useLiveQuery(async () => {
-    const [items, nextWeek, around, active, templates, exercises, sessions] = await Promise.all([
+    const [items, nextWeek, around, active, templates, exercises, sessions, settings, sessionCount] = await Promise.all([
       loadWeek(db, weekStart, today),
       loadWeek(db, addDays(weekStart, 7), today),
       loadAround(db, today, today),
@@ -49,13 +50,19 @@ export function TodayScreen() {
       db.templates.toArray(),
       db.exercises.toArray(),
       db.sessions.where('date').equals(today).toArray(),
+      db.settings.get('app'),
+      db.sessions.count(),
     ]);
-    return { items, nextWeek, around, active: active ?? null, templates, exercises, sessions };
+    return { items, nextWeek, around, active: active ?? null, templates, exercises, sessions, settings, sessionCount };
   }, [weekStart, today]);
 
   if (!data) return <div className="h-dvh" />;
 
-  const { items, nextWeek, around, active, templates, exercises, sessions } = data;
+  const { items, nextWeek, around, active, templates, exercises, sessions, settings, sessionCount } = data;
+  const reminder =
+    settings && !active
+      ? backupReminder({ lastBackupAt: settings.lastBackupAt, createdAt: settings.createdAt, hasData: sessionCount > 0, now })
+      : null;
   const tById = new Map(templates.map((t) => [t.id, t]));
   const exById = new Map(exercises.map((e) => [e.id, e]));
   const todays = items.filter((i) => i.date === today);
@@ -190,6 +197,19 @@ export function TodayScreen() {
               </Button>
             </div>
             {bonusHint && <Hint text={bonusHint} />}
+          </Card>
+        )}
+
+        {reminder && (
+          <Card className="ring-1 ring-warm/40">
+            <Eyebrow>Datensicherung</Eyebrow>
+            <p className="mt-1 text-[16px] font-semibold">
+              {reminder.never ? 'Noch keine Sicherung' : `Letzte Sicherung ${daysAgoText(reminder.days)}`}
+            </p>
+            <p className="mt-1 text-[14px] text-muted">Deine Daten liegen nur auf diesem Gerät. Eine Sicherung dauert ein paar Sekunden.</p>
+            <Button className="mt-3 w-full" onClick={() => go(paths.backup)}>
+              Jetzt sichern
+            </Button>
           </Card>
         )}
       </main>
