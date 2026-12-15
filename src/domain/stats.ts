@@ -1,6 +1,6 @@
 import { addDays, diffDays, weekStartOf, type LocalDate } from '../lib/date';
 import { round2 } from '../lib/format';
-import { effectiveLoad, epley1RM } from './load';
+import { epley1RM } from './load';
 import { RACE_DATE, RUN_PLAN, runById, type PlannedRun } from './runPlan';
 import type { MuscleGroup, RunLog, Session, SessionExercise } from './types';
 
@@ -9,7 +9,7 @@ import type { MuscleGroup, RunLog, Session, SessionExercise } from './types';
 export interface SeriesPoint {
   date: LocalDate;
   sessionId: string;
-  /** Höchstes Gewicht eines Arbeitssatzes (bei Dips/Klimmzügen: Körper + Zusatz) */
+  /** Höchstes eingetragenes Gewicht eines Arbeitssatzes (bei Dips/Klimmzügen: nur das Zusatzgewicht) */
   maxLoad: number | null;
   /** Bestes geschätztes 1RM (Epley) */
   best1RM: number | null;
@@ -18,12 +18,16 @@ export interface SeriesPoint {
   workSets: number;
 }
 
-/** Zeigt das geschätzte 1RM Sinn? Nicht bei reinem Zusatzgewicht ohne Körpergewicht (z. B. Pistol Squats). */
-export function shows1RM(ex: Pick<SessionExercise, 'loadType' | 'countsBodyweight'>): boolean {
-  return ex.loadType === 'weight' || ex.countsBodyweight;
+/**
+ * Zeigt das geschätzte 1RM Sinn? Nur bei normalem Gewicht. Bei Zusatzgewicht (Dips, Klimmzüge, Pistols)
+ * wird nur das Zusatzgewicht verglichen – so verfälscht ein schwankendes Körpergewicht den Fortschritt nicht.
+ */
+export function shows1RM(ex: Pick<SessionExercise, 'loadType'>): boolean {
+  return ex.loadType === 'weight';
 }
 
 function pointFor(session: Session, ex: SessionExercise): SeriesPoint | null {
+  // Verglichen wird immer das eingetragene Gewicht (bei Zusatzgewicht: nur die Scheiben).
   let maxLoad: number | null = null;
   let best1RM: number | null = null;
   let topSet: SeriesPoint['topSet'] = null;
@@ -31,8 +35,7 @@ function pointFor(session: Session, ex: SessionExercise): SeriesPoint | null {
   for (const s of ex.sets) {
     if (s.kind !== 'work' || !s.done || s.weightKg === null || s.reps === null) continue;
     workSets += 1;
-    const load = effectiveLoad(ex, s.weightKg, session.bodyweightKg);
-    if (load === null) continue;
+    const load = s.weightKg;
     if (maxLoad === null || load > maxLoad || (load === maxLoad && topSet && s.reps > topSet.reps)) {
       maxLoad = load;
       topSet = { weightKg: s.weightKg, reps: s.reps };
@@ -97,7 +100,12 @@ export function trendOf(series: readonly SeriesPoint[], useE1RM: boolean): Trend
   const a = metricOf(base, metric);
   const b = metricOf(last, metric);
   if (a === null || b === null) return null;
-  return { metric, delta: round2(b - a), days: diffDays(base.date, last.date) };
+  const days = diffDays(base.date, last.date);
+  // Gleiches Gewicht wie vor 4 Wochen, aber mehr Wiederholungen? Das ist auch Fortschritt.
+  if (metric === 'load' && a === b && base.topSet && last.topSet && base.topSet.reps !== last.topSet.reps) {
+    return { metric: 'reps', delta: last.topSet.reps - base.topSet.reps, days };
+  }
+  return { metric, delta: round2(b - a), days };
 }
 
 export interface ExerciseOverview {

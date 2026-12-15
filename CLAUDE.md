@@ -88,3 +88,7 @@ dauerhafte Änderungen als `schedule`-Eintrag „ab Woche X“ in der Einheit. L
 - „Letztes Mal“ im Training wird einmal geladen (nicht per useLiveQuery): Sonst lädt jedes Abhaken den ganzen
   Verlauf der Übungen neu, was bei vielen Trainings spürbar wird.
 - 1RM ist eine Schätzung: immer mit einer Nachkommastelle anzeigen (`formatOneDecimal`), echte Gewichte mit `formatKg`.
+- Dips/Klimmzüge (Zusatzgewicht): Eingetragen wird nur das Zusatzgewicht. Fortschritt, Trend, Diagramm und Bestwerte
+  vergleichen NUR das Zusatzgewicht (Wunsch des Nutzers: schwankendes Körpergewicht soll nichts verfälschen), kein 1RM.
+  Das Gesamtgewicht (Körper + Zusatz) erscheint nur als Info im Training, im Volumen, in CSV und im Claude-Text.
+

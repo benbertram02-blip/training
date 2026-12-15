@@ -101,7 +101,7 @@ function Overview() {
         )}
         {overview.length > 0 && (
           <p className="mt-2 text-[12px] text-muted">
-            Vergleich mit dem Stand vor etwa 4 Wochen – geschätztes Maximalgewicht (1RM), sonst höchstes Gewicht.
+            Vergleich mit dem Stand vor etwa 4 Wochen – geschätztes Maximalgewicht (1RM). Bei Dips und Klimmzügen zählt nur das Zusatzgewicht, dein Körpergewicht spielt keine Rolle.
           </p>
         )}
       </Card>

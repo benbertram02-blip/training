@@ -65,21 +65,31 @@ const pull = (_bw: number, added: number, reps: number[]) =>
   );
 
 describe('Verlauf einer Übung', () => {
-  it('Klimmzüge: Gesamtgewicht und 1RM, Aufwärmsätze zählen nicht', () => {
+  it('Klimmzüge: nur das Zusatzgewicht zählt, kein 1RM, Aufwärmsätze zählen nicht', () => {
     const s = [session('a', '2026-12-08', [pull(81, 15, [8, 8, 7])])];
     const [p] = exerciseSeries(s, 'klimmzuege');
-    expect(p!.maxLoad).toBe(96);
+    expect(p!.maxLoad).toBe(15);
     expect(p!.topSet).toEqual({ weightKg: 15, reps: 8 });
-    expect(p!.best1RM).toBe(121.6); // 96 × (1 + 8/30)
+    expect(p!.best1RM).toBeNull();
     expect(p!.workSets).toBe(3);
   });
 
-  it('altes Körpergewicht bleibt im Verlauf', () => {
+  it('anderes Körpergewicht ändert nichts am Vergleich', () => {
     const s = [
-      session('a', '2026-12-01', [pull(81, 15, [8])], { bodyweightKg: 81 }),
-      session('b', '2026-12-08', [pull(83, 15, [8])], { bodyweightKg: 83 }),
+      session('a', '2026-11-01', [pull(83, 15, [8])], { bodyweightKg: 83 }),
+      session('b', '2026-12-08', [pull(81, 15, [8])], { bodyweightKg: 81 }),
     ];
-    expect(exerciseSeries(s, 'klimmzuege').map((p) => p.maxLoad)).toEqual([96, 98]);
+    const series = exerciseSeries(s, 'klimmzuege');
+    expect(series.map((p) => p.maxLoad)).toEqual([15, 15]);
+    expect(trendOf(series, false)).toEqual({ metric: 'load', delta: 0, days: 37 });
+  });
+
+  it('gleiche Scheiben, mehr Wiederholungen: Fortschritt in Wdh.', () => {
+    const s = [
+      session('a', '2026-11-01', [pull(83, 15, [6])], { bodyweightKg: 83 }),
+      session('b', '2026-12-08', [pull(81, 15, [8])], { bodyweightKg: 81 }),
+    ];
+    expect(trendOf(exerciseSeries(s, 'klimmzuege'), false)).toEqual({ metric: 'reps', delta: 2, days: 37 });
   });
 
   it('laufende Trainings und nicht abgehakte Sätze zählen nicht', () => {
@@ -134,7 +144,7 @@ describe('Wirst du stärker?', () => {
     const o = exerciseOverview(s, new Map([['tbar', 'T-Bar-Rudern']]));
     expect(o.map((x) => x.exerciseId)).toEqual(['klimmzuege', 'tbar', 'butterfly']);
     expect(o[1]!.name).toBe('T-Bar-Rudern');
-    expect(o[0]!.bestLoad).toBe(96);
+    expect(o[0]!.bestLoad).toBe(15); // nur Zusatzgewicht
   });
 
   it('500 Trainings: Übersicht bleibt schnell', () => {

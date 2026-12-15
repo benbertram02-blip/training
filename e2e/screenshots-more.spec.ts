@@ -45,7 +45,7 @@ test('Screenshots: Woche, Fortschritt, Plan, Datensicherung', async ({ page }, i
   await expect(page.getByText('Wirst du stärker?')).toBeVisible();
   await shot('13-fortschritt', true);
   await page.getByRole('button', { name: /^Weighted Klimmzüge/ }).click();
-  await expect(page.getByText('Bestes Gesamt', { exact: true })).toBeVisible();
+  await expect(page.getByText('Bestes Zusatz', { exact: true })).toBeVisible();
   await shot('14-uebung', true);
   await page.goto('/#/fortschritt/verlauf');
   await expect(page.getByText('Alle Trainings (24)')).toBeVisible();

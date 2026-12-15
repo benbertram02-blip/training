@@ -342,14 +342,19 @@ export interface ExerciseBest {
   best1RM: number | null;
 }
 
-export function bestOf(ex: SessionExercise, bodyweightKg: number | null): ExerciseBest {
+/**
+ * Bestwerte einer Übung. Verglichen wird das eingetragene Gewicht – bei Dips/Klimmzügen also nur das
+ * Zusatzgewicht, damit ein anderes Körpergewicht keine Bestwerte erzeugt oder verhindert.
+ * Ein 1RM gibt es nur bei normalem Gewicht.
+ */
+export function bestOf(ex: SessionExercise): ExerciseBest {
   let maxLoad: number | null = null;
   let best1RM: number | null = null;
   for (const s of ex.sets) {
     if (s.kind !== 'work' || !s.done || s.weightKg === null || s.reps === null || s.reps <= 0) continue;
-    const load = effectiveLoad(ex, s.weightKg, bodyweightKg);
-    if (load === null) continue;
+    const load = s.weightKg;
     if (maxLoad === null || load > maxLoad) maxLoad = load;
+    if (ex.loadType !== 'weight') continue;
     const e = epley1RM(load, s.reps);
     if (e !== null && (best1RM === null || e > best1RM)) best1RM = e;
   }
@@ -376,6 +381,8 @@ export interface PersonalRecord {
   exerciseId: string;
   name: string;
   kind: 'load' | 'e1rm';
+  /** Bei Zusatzgewicht: Wert ist das Zusatzgewicht */
+  added: boolean;
   value: number;
   previous: number;
 }
@@ -395,22 +402,36 @@ export function summarize(session: Session, history: readonly Session[]): Sessio
   for (const ex of session.exercises) {
     if (seen.has(ex.exerciseId)) continue;
     seen.add(ex.exerciseId);
-    const now = bestOf(ex, session.bodyweightKg);
+    const now = bestOf(ex);
     let prevLoad: number | null = null;
     let prev1RM: number | null = null;
     for (const h of history) {
       if (h.id === session.id || h.status !== 'done' || h.startedAt >= session.startedAt) continue;
       for (const hx of h.exercises) {
         if (hx.exerciseId !== ex.exerciseId) continue;
-        const b = bestOf(hx, h.bodyweightKg);
+        const b = bestOf(hx);
         if (b.maxLoad !== null && (prevLoad === null || b.maxLoad > prevLoad)) prevLoad = b.maxLoad;
         if (b.best1RM !== null && (prev1RM === null || b.best1RM > prev1RM)) prev1RM = b.best1RM;
       }
     }
     if (now.maxLoad !== null && prevLoad !== null && now.maxLoad > prevLoad) {
-      records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'load', value: now.maxLoad, previous: prevLoad });
+      records.push({
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        kind: 'load',
+        added: ex.loadType === 'added',
+        value: now.maxLoad,
+        previous: prevLoad,
+      });
     } else if (now.best1RM !== null && prev1RM !== null && now.best1RM > prev1RM) {
-      records.push({ exerciseId: ex.exerciseId, name: ex.name, kind: 'e1rm', value: now.best1RM, previous: prev1RM });
+      records.push({
+        exerciseId: ex.exerciseId,
+        name: ex.name,
+        kind: 'e1rm',
+        added: false,
+        value: now.best1RM,
+        previous: prev1RM,
+      });
     }
   }
   return {

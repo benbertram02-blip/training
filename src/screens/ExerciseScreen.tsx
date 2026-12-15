@@ -39,7 +39,8 @@ export function ExerciseScreen({ id }: { id: string }) {
   const info = exercise ?? anyEx;
   const name = exercise?.name ?? anyEx?.name ?? 'Übung';
   const with1RM = info ? shows1RM(info) : true;
-  const total = info?.loadType === 'added' && info.countsBodyweight;
+  const added = info?.loadType === 'added';
+  const fmtLoad = (kg: number) => (added ? `${formatAdded(kg)} kg` : `${formatKg(kg)} kg`);
   const today = todayLocal();
   const from = range === '3m' ? addDays(today, -91) : range === '1y' ? addDays(today, -365) : '0000-01-01';
   const visible = series.filter((p) => p.date >= from);
@@ -49,7 +50,7 @@ export function ExerciseScreen({ id }: { id: string }) {
 
   const chart: ChartSeries[] = [
     {
-      label: total ? 'Bestes Gesamtgewicht' : info?.loadType === 'added' ? 'Bestes Zusatzgewicht' : 'Bestes Gewicht',
+      label: added ? 'Bestes Zusatzgewicht' : 'Bestes Gewicht',
       color: 'var(--accent)',
       points: visible.filter((p) => p.maxLoad !== null).map((p) => ({ date: p.date, value: p.maxLoad! })),
     },
@@ -83,8 +84,12 @@ export function ExerciseScreen({ id }: { id: string }) {
       ) : (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Tile label={total ? 'Bestes Gesamt' : 'Bestes Gewicht'} value={bestLoad !== null ? `${formatKg(bestLoad)} kg` : '–'} />
-            <Tile label="1RM geschätzt" value={with1RM && best1RM !== null ? `${formatOneDecimal(best1RM)} kg` : '–'} />
+            <Tile label={added ? 'Bestes Zusatz' : 'Bestes Gewicht'} value={bestLoad !== null ? fmtLoad(bestLoad) : '–'} />
+            {with1RM ? (
+              <Tile label="1RM geschätzt" value={best1RM !== null ? `${formatOneDecimal(best1RM)} kg` : '–'} />
+            ) : (
+              <Tile label="Meiste Wdh." value={String(Math.max(0, ...series.map((p) => p.topSet?.reps ?? 0)))} />
+            )}
             <Tile label="Trainings" value={String(series.length)} />
           </div>
 
@@ -114,8 +119,7 @@ export function ExerciseScreen({ id }: { id: string }) {
             <p className="mt-2 text-[12px] text-muted">
               {with1RM
                 ? 'Das 1RM ist eine Schätzung (Epley: Gewicht × (1 + Wdh./30)), kein gemessener Wert.'
-                : 'Bei reinem Zusatzgewicht gibt es keine sinnvolle 1RM-Schätzung.'}
-              {total && ' Bei dieser Übung zählt das Gesamtgewicht: Körpergewicht am Trainingstag + Zusatz.'}
+                : 'Verglichen wird nur das Zusatzgewicht – dein Körpergewicht spielt keine Rolle, auch wenn es schwankt.'}
               {info?.perSide && ' Gewicht je Seite.'}
             </p>
             {trend && (
@@ -129,7 +133,7 @@ export function ExerciseScreen({ id }: { id: string }) {
                       : `${trend.metric === 'e1rm' ? formatOneDecimal(Math.abs(trend.delta)) : formatKg(Math.abs(trend.delta))} kg`}
                   </span>
                 )}{' '}
-                in {trend.days} Tagen ({trend.metric === 'e1rm' ? '1RM geschätzt' : trend.metric === 'load' ? 'Gewicht' : 'Wiederholungen'})
+                in {trend.days} Tagen ({trend.metric === 'e1rm' ? '1RM geschätzt' : trend.metric === 'load' ? (added ? 'Zusatzgewicht' : 'Gewicht') : 'Wiederholungen'})
               </p>
             )}
           </Card>
@@ -157,7 +161,6 @@ export function ExerciseScreen({ id }: { id: string }) {
                         {point && info && (
                           <span className="tnum block text-[12px] text-muted">
                             Bester Satz: {lastSetLabel({ loadType: info.loadType, perSide: info.perSide }, point.topSet)}
-                            {total && point.maxLoad !== null && ` (gesamt ${formatKg(point.maxLoad)} kg)`}
                           </span>
                         )}
                       </span>

@@ -489,7 +489,7 @@ export function CatalogScreen({ id }: { id: string }) {
           {e.loadType === 'added' && (
             <Toggle
               label="Körpergewicht zählt mit"
-              description="Wie bei Dips und Klimmzügen: Gesamt = Körpergewicht + Zusatz (für 1RM und Volumen)"
+              description="Wie bei Dips und Klimmzügen: Im Training steht zur Info „Körpergewicht + Zusatz“. Fortschritt und Bestwerte vergleichen immer nur das Zusatzgewicht."
               checked={e.countsBodyweight}
               onChange={(v) => save({ countsBodyweight: v })}
             />

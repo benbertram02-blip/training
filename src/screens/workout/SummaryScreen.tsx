@@ -106,7 +106,9 @@ export function SummaryScreen({ id, mode = 'finished' }: { id: string; mode?: 'f
                 <div className="font-semibold">{r.name}</div>
                 <div className="tnum text-muted">
                   {r.kind === 'load'
-                    ? `Höchstes Gewicht: ${formatKg(r.value)} kg (vorher ${formatKg(r.previous)} kg)`
+                    ? r.added
+                      ? `Höchstes Zusatzgewicht: ${formatAdded(r.value)} kg (vorher ${formatAdded(r.previous)} kg)`
+                      : `Höchstes Gewicht: ${formatKg(r.value)} kg (vorher ${formatKg(r.previous)} kg)`
                     : `Geschätztes 1RM: ${formatOneDecimal(r.value)} kg (vorher ${formatOneDecimal(r.previous)} kg)`}
                 </div>
               </li>

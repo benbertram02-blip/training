@@ -67,7 +67,7 @@ test('500 Trainings: Einlesen, Heute, Woche, Fortschritt, Verlauf, Training blei
   await measure(
     'Übung (Diagramm)',
     () => page.getByRole('button', { name: /^Weighted Klimmzüge/ }).click(),
-    'Bestes Gesamt',
+    'Bestes Zusatz',
   );
   await expectNoHorizontalScroll(page);
   await measure('Verlauf', () => page.goto('/#/fortschritt/verlauf'), 'Alle Trainings (500)', true);
