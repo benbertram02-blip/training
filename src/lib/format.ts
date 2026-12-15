@@ -64,7 +64,6 @@ export function parseDurationInput(input: string): number | null {
 
 /** Pace "6:45" aus Sekunden pro km */
 export function formatPace(secPerKm: number): string {
-  const m = Math.floor(secPerKm / 60);
-  const s = Math.round(secPerKm % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
+  const t = Math.round(secPerKm); // erst runden, sonst entsteht "4:60"
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }

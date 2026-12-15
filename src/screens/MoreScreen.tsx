@@ -6,6 +6,7 @@ import { bodyweightAt } from '../domain/load';
 import { formatDate, todayLocal } from '../lib/date';
 import { formatKg, parseDecimal } from '../lib/format';
 import { Button, Card, Eyebrow, Toggle } from '../ui/components';
+import { go, paths } from '../ui/router';
 import { useToast } from '../ui/toast';
 
 export function MoreScreen() {
@@ -56,6 +57,13 @@ export function MoreScreen() {
           </Button>
         </form>
         <p className="mt-2 text-[13px] text-muted">Gilt ab heute. Frühere Trainings behalten ihr damaliges Gewicht.</p>
+      </Card>
+
+      <Card className="mt-3">
+        <Eyebrow>Trainingsplan</Eyebrow>
+        <Button className="mt-2 w-full" onClick={() => go(paths.plan)}>
+          Plan bearbeiten
+        </Button>
       </Card>
 
       <Card className="mt-3">

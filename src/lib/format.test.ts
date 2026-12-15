@@ -28,3 +28,12 @@ describe('Zahlen', () => {
     expect(parseIntSafe('')).toBeNull();
   });
 });
+
+describe('Pace', () => {
+  it('rundet ohne "4:60"', async () => {
+    const { formatPace } = await import('./format');
+    expect(formatPace(299.6)).toBe('5:00');
+    expect(formatPace(298.6)).toBe('4:59');
+    expect(formatPace(405)).toBe('6:45');
+  });
+});
