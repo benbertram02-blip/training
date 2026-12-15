@@ -72,6 +72,8 @@ export function App() {
   if (!settings?.onboardingDone) {
     return (
       <ToastProvider>
+        {/* Offline-Teil schon beim ersten Öffnen anmelden */}
+        <UpdateBanner blocked={false} />
         <Onboarding />
       </ToastProvider>
     );

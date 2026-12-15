@@ -4,6 +4,11 @@ import { at, onboarding, watchConsole } from './helpers';
 test('Flugmodus: App startet und speichert ohne Internet, auch selten genutzte Seiten', async ({ page, context }) => {
   const errors = watchConsole(page);
   await page.clock.setFixedTime(at('2026-12-15', '18:00'));
+  await page.goto('/');
+  // Schon vor der Begrüßung wird die App für offline gespeichert
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   await onboarding(page);
 
   // Warten, bis die App komplett auf dem Gerät gespeichert ist

@@ -13,6 +13,7 @@ blob-report/
 # Persönliche Daten dürfen NIE ins Repository
 *.backup.json
 training-backup*.json
+training-sicherung*.json
 training-export*.json
 training-export*.csv
 backups/
