@@ -1,0 +1,24 @@
+# Abhängigkeiten und Build
+node_modules/
+dist/
+dev-dist/
+*.tsbuildinfo
+
+# Test-Ausgaben
+test-results/
+playwright-report/
+screenshots/
+blob-report/
+
+# Persönliche Daten dürfen NIE ins Repository
+*.backup.json
+training-backup*.json
+training-export*.json
+training-export*.csv
+backups/
+
+# Sonstiges
+.DS_Store
+*.local
+.env
+.env.*

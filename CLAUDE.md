@@ -1,0 +1,76 @@
+# Training – persönliche Trainings-PWA
+
+Eine kleine Web-App für genau einen Nutzer: Krafttraining (3×/Woche) erfassen und den
+Laufplan bis zum Halbmarathon am 02.05.2027 abhaken. Läuft komplett offline auf dem Handy,
+Daten liegen nur lokal in IndexedDB. Kein Server, kein Login, kein Tracking.
+
+Der Nutzer ist kein Programmierer: Erklärungen auf Deutsch, kurz und ohne Fachjargon.
+
+## Befehle
+
+Node liegt in `~/.local/node` (in `~/.zprofile` eingetragen). In Tool-Shells vorher:
+`export PATH="$HOME/.local/node/bin:$PATH"`
+
+| Zweck | Befehl |
+|---|---|
+| Entwicklung | `npm run dev` |
+| Typprüfung | `npm run typecheck` |
+| Linting | `npm run lint` |
+| Logik-Tests (Vitest) | `npm test` |
+| Ablauf-Tests (Playwright) | `npm run e2e` |
+| Build | `npm run build` |
+| Alles prüfen | `npm run check` |
+
+## Aufbau
+
+```
+src/
+  lib/        date.ts (lokale Kalendertage), format.ts (kg mit Komma)
+  domain/     reine Logik ohne Datenbank, alles mit Tests
+    types.ts       Datenmodell
+    seed.ts        Startplan (Übungen, Einheiten) – nur beim ersten Start geschrieben
+    runPlan.ts     Laufplan (fest im Code, Läufe haben ihr Originaldatum als ID)
+    week.ts        Woche auflösen, Verschieben/Tauschen/Dauerhaft, Hinweise
+    session.ts     Training: vorausfüllen, abhaken, Sätze, Tauschen, Zusammenfassung
+    progression.ts Steigerungsvorschlag
+    load.ts        Körpergewicht, Gesamtgewicht, Epley-1RM
+    schema.ts      zod-Prüfung für Import
+  db/         Dexie-Datenbank, Zugriffe (repo.ts), Sicherung (backup.ts)
+  ui/ screens/ React-Oberfläche
+e2e/          Playwright
+```
+
+## Datenmodell in einem Satz
+
+Plan (`templates`) → Übungen (`exercises`, stabile IDs verbinden den Verlauf) → jedes Training
+(`sessions`) speichert eine **Kopie** der Planvorgaben und das damalige Körpergewicht. Planänderungen
+verfälschen deshalb nie alte Trainings. Wochen-Verschiebungen stehen in `weekPlans` (nur diese Woche),
+dauerhafte Änderungen als `schedule`-Eintrag „ab Woche X“ in der Einheit. Läufe sind getrennt
+(`runLogs`, Schlüssel = Originaldatum des Laufs), damit später eine Strava-Anbindung möglich bleibt.
+
+## Regeln (nicht verhandelbar)
+
+- **Datum:** immer lokale Kalendertage `JJJJ-MM-TT` über `src/lib/date.ts`. Nie `toISOString()` für Tage.
+- **Timer:** Endzeitpunkt speichern (`restTimer.endsAt`), nie Sekunden mitzählen.
+- **Speichern:** jede Eingabe sofort per `mutateSession` (eine Transaktion). Kein „Speichern“-Knopf.
+- **Doppeltippen:** `startSession` gibt ein laufendes Training zurück statt ein zweites anzulegen;
+  `completeSet` auf einen erledigten Satz ändert nichts.
+- **Datenbank-Updates:** Eine veröffentlichte `db.version(n)` NIE ändern. Neue Version anlegen,
+  nie Tabellen entfernen, Umwandlungen in `.upgrade()` und Test in `src/db/migrations.test.ts`.
+- **Import:** erst komplett prüfen (`parseImport`), dann in einer Transaktion ersetzen (`importAll`).
+- **Updates der App:** nie mitten im Training neu laden, nur Hinweis „Update verfügbar“ zeigen.
+- **Webadresse:** Die Daten hängen an der Adresse (Origin + Pfad). `BASE_PATH` und Repo-Name nie ändern,
+  ohne den Nutzer vorher zu warnen und eine Sicherung exportieren zu lassen.
+- **Datenschutz:** Ins Repo kommt nur Code und der Trainingsplan. Nie Sicherungen, Körpergewicht,
+  Trainingsdaten oder Zugangsdaten committen (siehe `.gitignore`).
+- **Strava:** keine Anbindung in dieser Version, nie nach Zugangsdaten fragen.
+- **Vorbilder:** Bedienideen von Hevy/LiftLog ja, aber keinen Code (LiftLog ist AGPL-3.0), keine Logos,
+  Namen, Bilder oder Texte übernehmen.
+- **Oberfläche:** Deutsch, Woche ab Montag, Datum TT.MM.JJJJ, kg mit Komma, Tippflächen ≥ 48 px,
+  Eingabe-Schrift ≥ 16 px, `prefers-reduced-motion` beachten.
+
+## Bekannte Punkte
+
+- `npm audit` meldet 4 mittlere Lücken in `glob`/`minimatch` über `workbox-build`. Das läuft nur beim
+  Bauen auf eigenen Dateien, nichts davon landet in der App. Bei neuen vite-plugin-pwa-Versionen prüfen.
+- TypeScript bleibt auf 6.0.x, weil typescript-eslint 7.x noch nicht unterstützt.
