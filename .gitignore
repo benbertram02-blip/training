@@ -22,3 +22,6 @@ backups/
 *.local
 .env
 .env.*
+
+# Lokale Einstellungen der Entwicklungsumgebung (enthalten Pfade dieses Rechners)
+.claude/

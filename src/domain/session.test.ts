@@ -12,6 +12,7 @@ import {
   removeSet,
   restoreSet,
   setSkipped,
+  stepSet,
   summarize,
   swapExercise,
   toggleSetKind,
@@ -120,6 +121,36 @@ describe('Satz abhaken', () => {
     expect(twice.exercises[0]!.sets).toHaveLength(5);
   });
 
+  it('erstes Mal: leere Folgesätze übernehmen den abgehakten Satz', () => {
+    let s = build();
+    const work = s.exercises[0]!.sets.filter((x) => x.kind === 'work');
+    s = updateSet(s, work[0]!.id, { weightKg: 50, reps: 8 });
+    s = completeSet(s, work[0]!.id, 1);
+    const after = s.exercises[0]!.sets.filter((x) => x.kind === 'work');
+    expect(after.map((x) => [x.weightKg, x.reps])).toEqual([
+      [50, 8],
+      [50, 8],
+      [50, 8],
+    ]);
+    // Aufwärmsätze bleiben unberührt
+    expect(s.exercises[0]!.sets[0]!.reps).toBeNull();
+  });
+
+  it('vorausgefüllte Werte vom letzten Mal werden nicht überschrieben', () => {
+    let first = build();
+    first = fillAndComplete(first, 60, 8, 1);
+    first = updateSet(first, first.exercises[0]!.sets[4]!.id, { reps: 6 });
+    let s = build({ 'schraegbank-multipresse': first.exercises[0]! });
+    const work = s.exercises[0]!.sets.filter((x) => x.kind === 'work');
+    s = updateSet(s, work[0]!.id, { weightKg: 62.5 });
+    s = completeSet(s, work[0]!.id, 2);
+    expect(s.exercises[0]!.sets.filter((x) => x.kind === 'work').map((x) => [x.weightKg, x.reps])).toEqual([
+      [62.5, 8],
+      [60, 8],
+      [60, 6],
+    ]);
+  });
+
   it('ohne Werte wird nicht abgehakt', () => {
     const s = build();
     const setId = s.exercises[0]!.sets[2]!.id;
@@ -151,6 +182,31 @@ describe('Satz abhaken', () => {
     s = adjustTimer(s, -15, 1_000);
     s = adjustTimer(s, -15, 1_000);
     expect(s.restTimer?.endsAt).toBe(135_000);
+  });
+});
+
+describe('+/- Tasten', () => {
+  it('jeder Tipp zählt, auch schnell hintereinander', () => {
+    let s = build();
+    const id = s.exercises[0]!.sets[2]!.id;
+    s = updateSet(s, id, { weightKg: 60, reps: 6 });
+    s = stepSet(s, id, 'weightKg', 2.5);
+    s = stepSet(s, id, 'weightKg', 2.5);
+    s = stepSet(s, id, 'reps', 1);
+    s = stepSet(s, id, 'reps', 1);
+    expect([s.exercises[0]!.sets[2]!.weightKg, s.exercises[0]!.sets[2]!.reps]).toEqual([65, 8]);
+  });
+
+  it('leere Werte starten sinnvoll, nie unter 0', () => {
+    let s = build();
+    const id = s.exercises[0]!.sets[2]!.id;
+    s = stepSet(s, id, 'reps', 1);
+    expect(s.exercises[0]!.sets[2]!.reps).toBe(6);
+    s = stepSet(s, id, 'weightKg', 2.5);
+    expect(s.exercises[0]!.sets[2]!.weightKg).toBe(2.5);
+    s = stepSet(s, id, 'weightKg', -2.5);
+    s = stepSet(s, id, 'weightKg', -2.5);
+    expect(s.exercises[0]!.sets[2]!.weightKg).toBe(0);
   });
 });
 

@@ -20,6 +20,7 @@ Node liegt in `~/.local/node` (in `~/.zprofile` eingetragen). In Tool-Shells vor
 | Ablauf-Tests (Playwright) | `npm run e2e` |
 | Build | `npm run build` |
 | Alles prüfen | `npm run check` |
+| App-Icons neu erzeugen | `node scripts/make-icons.mjs` (schreibt `public/icons/`) |
 
 ## Aufbau
 
@@ -37,7 +38,7 @@ src/
     schema.ts      zod-Prüfung für Import
   db/         Dexie-Datenbank, Zugriffe (repo.ts), Sicherung (backup.ts)
   ui/ screens/ React-Oberfläche
-e2e/          Playwright
+e2e/          Playwright: Abläufe + Screenshots (feste Uhrzeit per page.clock, Ordner screenshots/)
 ```
 
 ## Datenmodell in einem Satz

@@ -48,6 +48,20 @@ export function toInputValue(n: number | null): string {
   return n === null ? '' : formatKg(n).replace(/\./g, '');
 }
 
+/** "52:30" → 3150, "1:45:00" → 6300, "45" → 2700 (Minuten). Sonst null. */
+export function parseDurationInput(input: string): number | null {
+  const s = input.trim();
+  if (s === '') return null;
+  if (/^\d+$/.test(s)) return Number(s) * 60;
+  const m = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  const h = m[1] ? Number(m[1]) : 0;
+  const min = Number(m[2]);
+  const sec = Number(m[3]);
+  if (sec > 59 || (m[1] && min > 59)) return null;
+  return h * 3600 + min * 60 + sec;
+}
+
 /** Pace "6:45" aus Sekunden pro km */
 export function formatPace(secPerKm: number): string {
   const m = Math.floor(secPerKm / 60);

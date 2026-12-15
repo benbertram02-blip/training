@@ -1,0 +1,164 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Dunkel ist Standard */
+:root,
+.dark {
+  --bg: #0b0d0e;
+  --surface: #15181a;
+  --surface-2: #1d2124;
+  --surface-3: #282d31;
+  --line: #2b3135;
+  --fg: #f2f4f3;
+  --muted: #9ba4a9;
+  --accent: #c8f04a;
+  --accent-ink: #0b0d0e;
+  --accent-text: #c8f04a;
+  --accent-soft: rgb(200 240 74 / 0.13);
+  --warm: #f5b544;
+  --warm-soft: rgb(245 181 68 / 0.14);
+  --danger: #ff6b5e;
+  --run: #7cc4ff;
+  --run-soft: rgb(124 196 255 / 0.14);
+  color-scheme: dark;
+}
+
+.light {
+  --bg: #f3f4f1;
+  --surface: #ffffff;
+  --surface-2: #eceee9;
+  --surface-3: #e0e3dc;
+  --line: #d6dad2;
+  --fg: #111415;
+  --muted: #59625e;
+  --accent: #c2ea3a;
+  --accent-ink: #111415;
+  --accent-text: #3e6b06;
+  --accent-soft: rgb(120 170 20 / 0.14);
+  --warm: #9a5800;
+  --warm-soft: rgb(220 140 20 / 0.14);
+  --danger: #c62e22;
+  --run: #0b62a8;
+  --run-soft: rgb(11 98 168 / 0.1);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-warm: var(--warm);
+  --color-warm-soft: var(--warm-soft);
+  --color-danger: var(--danger);
+  --color-run: var(--run);
+  --color-run-soft: var(--run-soft);
+  --font-sans: system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    overflow-x: hidden;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  /* Mindestens 16 px, sonst zoomt iOS beim Antippen */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@utility tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.85);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@utility animate-sheet {
+  animation: sheet-up 180ms ease-out;
+}
+
+@utility animate-fade {
+  animation: fade-in 160ms ease-out;
+}
+
+@utility animate-pop {
+  animation: pop 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

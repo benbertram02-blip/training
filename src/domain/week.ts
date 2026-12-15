@@ -251,10 +251,10 @@ export function bonusNeighbourHint(date: LocalDate, items: readonly WeekItem[]):
     (i) => i.nearBonusHint && i.status !== 'skipped' && Math.abs(diffDays(date, i.date)) <= 1,
   );
   if (near.length === 0) return null;
-  const names = near.map((i) => {
+  const parts = near.map((i) => {
     const d = diffDays(date, i.date);
-    const when = d === 0 ? 'heute' : WEEKDAY_SHORT[weekdayOf(i.date)];
-    return `${i.shortTitle} (${when})`;
+    if (d === 0) return `am selben Tag wie ${i.shortTitle}`;
+    return `direkt ${d > 0 ? 'vor' : 'nach'} ${i.shortTitle} (${WEEKDAY_SHORT[weekdayOf(i.date)]})`;
   });
-  return `Liegt direkt neben ${names.join(' und ')}. Dips und Klimmzüge belasten dieselben Muskeln – achte auf Erholung.`;
+  return `Liegt ${parts.join(' und ')}. Dips und Klimmzüge belasten dieselben Muskeln – achte auf Erholung.`;
 }

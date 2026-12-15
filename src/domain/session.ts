@@ -122,6 +122,24 @@ export function updateSet(session: Session, setId: string, patch: Partial<Pick<S
   return mapSet(session, setId, (s) => ({ ...s, ...patch }));
 }
 
+/**
+ * +/- Tasten. Rechnet mit dem gespeicherten Wert, damit schnelles
+ * Mehrfachtippen jeden Tipp zählt.
+ */
+export function stepSet(session: Session, setId: string, field: 'weightKg' | 'reps', delta: number): Session {
+  const found = findSet(session, setId);
+  if (!found) return session;
+  const cur = found.set[field];
+  let next: number;
+  if (cur === null) {
+    next = field === 'reps' ? found.ex.target.repMin : Math.max(0, delta);
+  } else {
+    next = Math.max(0, round2(cur + delta));
+  }
+  if (field === 'reps') next = Math.round(next);
+  return next === cur ? session : updateSet(session, setId, { [field]: next });
+}
+
 /** Satz abhaken: speichert, startet die Pause, springt zum nächsten Satz. */
 export function completeSet(session: Session, setId: string, now: number): Session {
   const found = findSet(session, setId);
@@ -129,6 +147,19 @@ export function completeSet(session: Session, setId: string, now: number): Sessi
   const { ex, set } = found;
   if (set.weightKg === null || set.reps === null) return session;
   let next = mapSet(session, setId, (s) => ({ ...s, done: true, doneAt: now }));
+  // Noch leere Folgesätze (erstes Mal, kein Verlauf) übernehmen diesen Satz – dann reicht wieder ein Tipp.
+  const idx = ex.sets.findIndex((s) => s.id === setId);
+  const fill = new Set(ex.sets.slice(idx + 1).filter((s) => s.kind === set.kind && !s.done && s.reps === null).map((s) => s.id));
+  if (fill.size > 0) {
+    next = {
+      ...next,
+      exercises: next.exercises.map((e) =>
+        e.key === ex.key
+          ? { ...e, sets: e.sets.map((s) => (fill.has(s.id) ? { ...s, weightKg: set.weightKg, reps: set.reps } : s)) }
+          : e,
+      ),
+    };
+  }
   const restSec = set.kind === 'warmup' ? Math.min(WARMUP_REST_SEC, ex.target.restSec) : ex.target.restSec;
   next = {
     ...next,
