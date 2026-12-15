@@ -47,6 +47,8 @@ export async function logExercise(page: Page, name: string, plan: SetPlan) {
     await weight.fill(String(w).replace('.', ','));
     await page.getByLabel(`${name}, ${label} Wiederholungen`).fill(String(r));
     await page.getByRole('button', { name: `${name}, ${label} abhaken` }).click();
+    // Wie ein Mensch: erst weiter, wenn das Häkchen sichtbar gesetzt ist.
+    await expect(page.getByRole('button', { name: `${name}, ${label} erledigt – Häkchen entfernen` })).toBeVisible();
   };
   for (const [i, [w, r]] of (plan.warm ?? []).entries()) {
     // Aufwärmsätze tragen alle dasselbe Etikett; immer den ersten offenen nehmen.
@@ -55,6 +57,7 @@ export async function logExercise(page: Page, name: string, plan: SetPlan) {
     await page.getByLabel(`${name}, Aufwärmsatz Wiederholungen`).nth(i).fill(String(r));
     // Erledigte Sätze heißen danach anders – der erste offene ist der gerade gefüllte.
     await page.getByRole('button', { name: `${name}, Aufwärmsatz abhaken` }).first().click();
+    await expect(page.getByRole('button', { name: `${name}, Aufwärmsatz erledigt – Häkchen entfernen` })).toHaveCount(i + 1);
   }
   for (const [i, [w, r]] of plan.work.entries()) {
     await fill(`Satz ${i + 1}`, w, r);

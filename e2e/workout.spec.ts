@@ -82,3 +82,31 @@ test('Satz löschen lässt sich rückgängig machen', async ({ page }) => {
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(rows).toHaveCount(4);
 });
+
+test('schnelles Abhaken mehrerer Sätze hintereinander: jeder Tipp zählt', async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.clock.setFixedTime(at('2026-12-08', '17:55'));
+  await onboarding(page);
+  await logPullLastWeek(page);
+  await page.clock.setFixedTime(at('2026-12-15', '18:00'));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Training starten' }).click();
+
+  // Ohne zu warten nacheinander tippen (z. B. beim Nachtragen nach dem Satz)
+  const taps = [
+    'Weighted Klimmzüge, Aufwärmsatz',
+    'Weighted Klimmzüge, Satz 1',
+    'Weighted Klimmzüge, Satz 2',
+    'Weighted Klimmzüge, Satz 3',
+    'T-Bar-Rudern, Aufwärmsatz',
+    'T-Bar-Rudern, Satz 1',
+    'T-Bar-Rudern, Satz 2',
+    'T-Bar-Rudern, Satz 3',
+  ];
+  for (const t of taps) await page.getByRole('button', { name: `${t} abhaken` }).click();
+  for (const t of taps) {
+    await expect(page.getByRole('button', { name: `${t} erledigt – Häkchen entfernen` })).toBeVisible();
+  }
+  await expect(page.getByText('6/14 Sätze')).toBeVisible();
+  expect(errors).toEqual([]);
+});

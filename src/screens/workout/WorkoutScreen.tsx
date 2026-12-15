@@ -124,7 +124,10 @@ export function WorkoutScreen({ id }: { id: string }) {
             return;
           }
           if (next?.activeSetId) {
-            document.getElementById(`set-${next.activeSetId}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            // Sofort statt weich: eine laufende Scroll-Bewegung würde den nächsten
+            // Tipp auf ein anderes Häkchen lenken. Scrollt nur, wenn der Satz
+            // sonst hinter Kopfzeile oder Pausenleiste läge (scroll-margin).
+            document.getElementById(`set-${next.activeSetId}`)?.scrollIntoView({ block: 'nearest' });
           }
         });
       },

@@ -208,7 +208,7 @@ function SetRow({
   const kindName = `${ex.name}, ${isWarm ? 'Aufwärmsatz' : `Satz ${label}`}`;
 
   return (
-    <li id={`set-${set.id}`} className={`rounded-xl ${active && !set.done ? 'bg-surface-2/60 ring-1 ring-line' : ''}`}>
+    <li id={`set-${set.id}`} className={`scroll-mt-20 scroll-mb-36 rounded-xl ${active && !set.done ? 'bg-surface-2/60 ring-1 ring-line' : ''}`}>
       <div className="grid grid-cols-[38px_minmax(0,1fr)_76px_58px_52px] items-center gap-1.5 p-0.5">
         <button
           type="button"
