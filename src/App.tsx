@@ -13,13 +13,26 @@ import { TabBar } from './ui/TabBar';
 import { UpdateBanner } from './ui/UpdateBanner';
 import { ToastProvider } from './ui/toast';
 
-// Selten genutzte Seiten erst bei Bedarf laden (offline trotzdem verfügbar, alles ist vorab gespeichert).
-const ProgressScreen = lazy(() => import('./screens/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
-const ExerciseScreen = lazy(() => import('./screens/ExerciseScreen').then((m) => ({ default: m.ExerciseScreen })));
-const BackupScreen = lazy(() => import('./screens/BackupScreen').then((m) => ({ default: m.BackupScreen })));
-const PlanScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.PlanScreen })));
-const TemplateScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.TemplateScreen })));
-const CatalogScreen = lazy(() => import('./screens/PlanScreens').then((m) => ({ default: m.CatalogScreen })));
+// Selten genutzte Seiten nicht beim Start laden (offline trotzdem verfügbar, alles ist vorab gespeichert).
+// Kurz nach dem Start werden sie im Hintergrund vorgeladen, damit der Wechsel dorthin sofort geht.
+const loadProgress = () => import('./screens/ProgressScreen');
+const loadExercise = () => import('./screens/ExerciseScreen');
+const loadBackup = () => import('./screens/BackupScreen');
+const loadPlan = () => import('./screens/PlanScreens');
+const ProgressScreen = lazy(() => loadProgress().then((m) => ({ default: m.ProgressScreen })));
+const ExerciseScreen = lazy(() => loadExercise().then((m) => ({ default: m.ExerciseScreen })));
+const BackupScreen = lazy(() => loadBackup().then((m) => ({ default: m.BackupScreen })));
+const PlanScreen = lazy(() => loadPlan().then((m) => ({ default: m.PlanScreen })));
+const TemplateScreen = lazy(() => loadPlan().then((m) => ({ default: m.TemplateScreen })));
+const CatalogScreen = lazy(() => loadPlan().then((m) => ({ default: m.CatalogScreen })));
+
+function preloadScreens() {
+  const run = () => {
+    for (const load of [loadProgress, loadExercise, loadPlan, loadBackup]) void load().catch(() => undefined);
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}
 
 let resumeChecked = false;
 
@@ -47,6 +60,7 @@ export function App() {
   useEffect(() => {
     if (resumeChecked) return;
     resumeChecked = true;
+    preloadScreens();
     void activeSession(db).then((s) => {
       if (s && (location.hash === '' || location.hash === '#/' || location.hash === '#')) {
         go(paths.workout(s.id), { replace: true });

@@ -201,7 +201,9 @@ function trendText(t: Trend, lastDate: LocalDate): { text: string; tone: 'up' | 
   const since = `seit ${formatDateShort(addDays(lastDate, -t.days))}`;
   if (t.delta === 0) return { text: `gleich ${since}`, tone: 'flat' };
   const sign = t.delta > 0 ? '+' : '−';
-  const amount = t.metric === 'reps' ? `${Math.abs(t.delta)} Wdh.` : `${formatKg(Math.abs(t.delta))} kg`;
+  // 1RM ist eine Schätzung: eine Nachkommastelle reicht ("+4,2 kg" statt "+4,17 kg")
+  const kg = t.metric === 'e1rm' ? formatOneDecimal(Math.abs(t.delta)) : formatKg(Math.abs(t.delta));
+  const amount = t.metric === 'reps' ? `${Math.abs(t.delta)} Wdh.` : `${kg} kg`;
   return { text: `${sign}${amount} ${since}`, tone: t.delta > 0 ? 'up' : 'down' };
 }
 

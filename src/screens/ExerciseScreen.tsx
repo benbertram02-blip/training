@@ -4,7 +4,7 @@ import { db } from '../db/instance';
 import { exerciseSeries, shows1RM, trendOf } from '../domain/stats';
 import type { SessionExercise } from '../domain/types';
 import { addDays, formatDate, todayLocal, WEEKDAY_SHORT, weekdayOf } from '../lib/date';
-import { formatAdded, formatKg } from '../lib/format';
+import { formatAdded, formatKg, formatOneDecimal } from '../lib/format';
 import { ChartLegend, LineChart, type ChartSeries } from '../ui/charts';
 import { Card, Eyebrow } from '../ui/components';
 import { IconArrowRight, IconBack } from '../ui/icons';
@@ -84,7 +84,7 @@ export function ExerciseScreen({ id }: { id: string }) {
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 text-center">
             <Tile label={total ? 'Bestes Gesamt' : 'Bestes Gewicht'} value={bestLoad !== null ? `${formatKg(bestLoad)} kg` : '–'} />
-            <Tile label="1RM geschätzt" value={with1RM && best1RM !== null ? `${formatKg(best1RM)} kg` : '–'} />
+            <Tile label="1RM geschätzt" value={with1RM && best1RM !== null ? `${formatOneDecimal(best1RM)} kg` : '–'} />
             <Tile label="Trainings" value={String(series.length)} />
           </div>
 
@@ -124,7 +124,9 @@ export function ExerciseScreen({ id }: { id: string }) {
                 {trend.delta !== 0 && (
                   <span className="tnum font-semibold">
                     {trend.delta > 0 ? '+' : '−'}
-                    {trend.metric === 'reps' ? `${Math.abs(trend.delta)} Wdh.` : `${formatKg(Math.abs(trend.delta))} kg`}
+                    {trend.metric === 'reps'
+                      ? `${Math.abs(trend.delta)} Wdh.`
+                      : `${trend.metric === 'e1rm' ? formatOneDecimal(Math.abs(trend.delta)) : formatKg(Math.abs(trend.delta))} kg`}
                   </span>
                 )}{' '}
                 in {trend.days} Tagen ({trend.metric === 'e1rm' ? '1RM geschätzt' : trend.metric === 'load' ? 'Gewicht' : 'Wiederholungen'})

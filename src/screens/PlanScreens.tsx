@@ -380,7 +380,7 @@ function PlannedEditor({
               <DayChip key={s} label={`${formatKg(s)} kg`} selected={p.stepKg === s} onClick={() => onPatch({ stepKg: s })} />
             ))}
           </div>
-          <p className="mt-1 text-[13px] text-muted">Auch der Schritt für die +/−-Knöpfe im Training.</p>
+          <p className="mt-1 text-[13px] text-muted">Um so viel ändern auch Plus und Minus im Training das Gewicht.</p>
         </div>
         <button
           type="button"

@@ -42,6 +42,7 @@ src/
   db/         Dexie-Datenbank, Zugriffe (repo.ts), Sicherung (backup.ts)
   ui/ screens/ React-Oberfläche
 e2e/          Playwright: Abläufe + Screenshots (feste Uhrzeit per page.clock, Ordner screenshots/)
+              bigdata.ts erzeugt Testdaten mit der App-Logik; perf.spec.ts misst 500 Trainings bei 4× gebremster CPU
 ```
 
 ## Datenmodell in einem Satz
@@ -84,3 +85,6 @@ dauerhafte Änderungen als `schedule`-Eintrag „ab Woche X“ in der Einheit. L
 - iPhone: Die installierte App (Home-Bildschirm) hat einen eigenen Speicher, getrennt von Safari. Darauf wird in
   „Mehr“ hingewiesen.
 - Der Update-Hinweis (`src/ui/UpdateBanner.tsx`) ist nicht automatisch getestet (bräuchte zwei Builds).
+- „Letztes Mal“ im Training wird einmal geladen (nicht per useLiveQuery): Sonst lädt jedes Abhaken den ganzen
+  Verlauf der Übungen neu, was bei vielen Trainings spürbar wird.
+- 1RM ist eine Schätzung: immer mit einer Nachkommastelle anzeigen (`formatOneDecimal`), echte Gewichte mit `formatKg`.

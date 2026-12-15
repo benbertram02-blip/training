@@ -57,15 +57,27 @@ export function WorkoutScreen({ id, mode = 'live' }: { id: string; mode?: 'live'
   const exIdsKey = session ? session.exercises.map((e) => e.exerciseId).join('|') : '';
   // Beim Bearbeiten zählt nur, was VOR diesem Training war.
   const before = editing && session ? `${session.date}|${session.startedAt}` : '';
-  const lastLogs = useLiveQuery(async () => {
-    const map: Record<string, SessionExercise | null> = {};
-    const [date, startedAt] = before ? before.split('|') : [];
-    const limit = date && startedAt ? { date, startedAt: Number(startedAt) } : undefined;
-    for (const exId of exIdsKey.split('|').filter(Boolean)) {
-      map[exId] = (await lastExerciseLog(db, exId, id, limit))?.exercise ?? null;
-    }
-    return map;
+  // „Letztes Mal“ einmal laden, nicht bei jedem Tipp: Der Verlauf ändert sich während des Trainings nicht,
+  // und mit vielen Trainings wäre das Neuladen bei jedem Abhaken spürbar.
+  const [loadedLogs, setLastLogs] = useState<Record<string, SessionExercise | null> | null>(null);
+  useEffect(() => {
+    if (!exIdsKey) return;
+    let alive = true;
+    void (async () => {
+      const map: Record<string, SessionExercise | null> = {};
+      const [date, startedAt] = before ? before.split('|') : [];
+      const limit = date && startedAt ? { date, startedAt: Number(startedAt) } : undefined;
+      for (const exId of exIdsKey.split('|').filter(Boolean)) {
+        map[exId] = (await lastExerciseLog(db, exId, id, limit))?.exercise ?? null;
+      }
+      if (alive) setLastLogs(map);
+    })();
+    return () => {
+      alive = false;
+    };
   }, [exIdsKey, id, before]);
+  // Ohne Übungen (oder gelöschtes Training) gibt es nichts zu laden.
+  const lastLogs = exIdsKey ? loadedLogs : {};
 
   const toast = useToast();
   const guard = useTapGuard();

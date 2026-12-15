@@ -4,7 +4,7 @@ import { db } from '../../db/instance';
 import { summarize } from '../../domain/session';
 import type { SessionExercise } from '../../domain/types';
 import { formatDateLong, formatDuration } from '../../lib/date';
-import { formatAdded, formatKg, formatNumber } from '../../lib/format';
+import { formatAdded, formatKg, formatNumber, formatOneDecimal } from '../../lib/format';
 import { Button, Card, Eyebrow } from '../../ui/components';
 import { IconBack, IconCheck, IconTrophy } from '../../ui/icons';
 import { back, go, paths } from '../../ui/router';
@@ -105,7 +105,9 @@ export function SummaryScreen({ id, mode = 'finished' }: { id: string; mode?: 'f
               <li key={r.exerciseId} className="text-[15px]">
                 <div className="font-semibold">{r.name}</div>
                 <div className="tnum text-muted">
-                  {r.kind === 'load' ? 'Höchstes Gewicht' : 'Geschätztes 1RM'}: {formatKg(r.value)} kg (vorher {formatKg(r.previous)} kg)
+                  {r.kind === 'load'
+                    ? `Höchstes Gewicht: ${formatKg(r.value)} kg (vorher ${formatKg(r.previous)} kg)`
+                    : `Geschätztes 1RM: ${formatOneDecimal(r.value)} kg (vorher ${formatOneDecimal(r.previous)} kg)`}
                 </div>
               </li>
             ))}
