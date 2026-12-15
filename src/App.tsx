@@ -5,6 +5,7 @@ import { activeSession } from './db/repo';
 import { MoreScreen } from './screens/MoreScreen';
 import { Onboarding } from './screens/Onboarding';
 import { ExerciseScreen } from './screens/ExerciseScreen';
+import { CatalogScreen, PlanScreen, TemplateScreen } from './screens/PlanScreens';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WeekScreen } from './screens/WeekScreen';
@@ -81,6 +82,15 @@ export function App() {
       break;
     case 'more':
       screen = <MoreScreen />;
+      break;
+    case 'plan':
+      screen = <PlanScreen />;
+      break;
+    case 'template':
+      screen = <TemplateScreen key={route.id} id={route.id} />;
+      break;
+    case 'catalog':
+      screen = <CatalogScreen key={route.id} id={route.id} />;
       break;
     default:
       screen = <TodayScreen />;

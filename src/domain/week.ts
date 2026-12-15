@@ -298,7 +298,7 @@ export function resetWeek(plan: WeekPlan): WeekPlan {
 }
 
 /** Dauerhaft ändern: ab dieser Woche gilt der neue Wochentag. */
-export function applyPermanent(t: Template, weekStart: LocalDate, weekday: Weekday): Template {
+export function applyPermanent(t: Template, weekStart: LocalDate, weekday: Weekday | null): Template {
   const schedule = t.schedule.filter((e) => e.fromWeek < weekStart);
   schedule.push({ fromWeek: weekStart, weekday });
   return { ...t, schedule };

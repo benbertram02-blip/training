@@ -9,7 +9,7 @@ import {
   newSession,
   type MakeId,
 } from '../domain/session';
-import type { RunLog, Session, SessionExercise, Settings, WeekPlan } from '../domain/types';
+import type { Exercise, RunLog, Session, SessionExercise, Settings, Template, WeekPlan } from '../domain/types';
 import {
   addExtra,
   applyMove,
@@ -332,6 +332,38 @@ export async function removeExtraItem(db: AppDB, weekStart: LocalDate, today: Lo
 /** Woche zurücksetzen: nur der Plan dieser Woche, nie eingetragene Trainings. */
 export async function resetWeekPlan(db: AppDB, weekStart: LocalDate) {
   await db.weekPlans.delete(weekStart);
+}
+
+// ---------- Plan ----------
+
+/** Einheit lesen, ändern, sofort speichern. Alte Trainings bleiben unberührt (eigene Kopie). */
+export async function changeTemplate(db: AppDB, id: string, fn: (t: Template) => Template): Promise<void> {
+  await db.transaction('rw', db.templates, async () => {
+    const t = await db.templates.get(id);
+    if (!t) return;
+    const next = fn(t);
+    if (next !== t) await db.templates.put(next);
+  });
+}
+
+export async function addTemplate(db: AppDB, t: Template): Promise<void> {
+  await db.templates.add(t);
+}
+
+export async function saveExercise(db: AppDB, e: Exercise): Promise<void> {
+  await db.exercises.put(e);
+}
+
+/** Übung löschen – nur wenn sie nirgends im Plan steht und nie trainiert wurde. */
+export async function deleteExerciseIfUnused(db: AppDB, id: string): Promise<boolean> {
+  return db.transaction('rw', [db.exercises, db.templates, db.sessions], async () => {
+    const templates = await db.templates.toArray();
+    const used = templates.some((t) => t.exercises.some((p) => p.exerciseId === id || p.alternatives.includes(id)));
+    const trained = (await db.sessions.where('exerciseIds').equals(id).count()) > 0;
+    if (used || trained) return false;
+    await db.exercises.delete(id);
+    return true;
+  });
 }
 
 // ---------- Läufe ----------

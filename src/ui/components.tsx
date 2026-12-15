@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { IconClose } from './icons';
 
@@ -162,5 +162,96 @@ export function Toggle({
         />
       </span>
     </button>
+  );
+}
+
+/** − Wert + : einhändig bedienbar, ohne Tastatur. */
+export function Stepper({
+  label,
+  value,
+  onChange,
+  step = 1,
+  min = 0,
+  max = 999,
+  format = (v: number) => String(v),
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  step?: number;
+  min?: number;
+  max?: number;
+  format?: (v: number) => string;
+}) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-2">
+      <span className="text-[16px]">{label}</span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={`${label}: weniger`}
+          disabled={value <= min}
+          onClick={() => onChange(Math.max(min, Math.round((value - step) * 100) / 100))}
+          className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-[22px] active:bg-surface-3 disabled:opacity-35"
+        >
+          −
+        </button>
+        <span className="tnum w-16 text-center text-[17px] font-semibold" aria-live="polite">
+          {format(value)}
+        </span>
+        <button
+          type="button"
+          aria-label={`${label}: mehr`}
+          disabled={value >= max}
+          onClick={() => onChange(Math.min(max, Math.round((value + step) * 100) / 100))}
+          className="grid h-12 w-12 place-items-center rounded-xl bg-surface-2 text-[22px] active:bg-surface-3 disabled:opacity-35"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Textfeld, das jede Eingabe sofort speichert. Während des Tippens zählt der
+ * eigene Entwurf, damit keine Buchstaben verloren gehen.
+ */
+export function TextField({
+  label,
+  value,
+  onValue,
+  maxLength = 200,
+  multiline = false,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onValue: (v: string) => void;
+  maxLength?: number;
+  multiline?: boolean;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? value;
+  const common = {
+    value: shown,
+    maxLength,
+    placeholder,
+    onFocus: () => setDraft(value),
+    onBlur: () => setDraft(null),
+    onChange: (e: { target: { value: string } }) => {
+      setDraft(e.target.value);
+      onValue(e.target.value);
+    },
+    className:
+      'mt-1 w-full rounded-xl bg-surface-2 px-3 text-[17px] outline-none focus:ring-2 focus:ring-accent ' +
+      (multiline ? 'min-h-24 py-3' : 'h-12'),
+  };
+  return (
+    <label className="block">
+      <span className="text-[13px] text-muted">{label}</span>
+      {multiline ? <textarea rows={3} {...common} /> : <input type="text" enterKeyHint="done" {...common} />}
+    </label>
   );
 }
