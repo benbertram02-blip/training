@@ -5,7 +5,14 @@ import { applyMove } from '../domain/week';
 import type { AppDB } from './db';
 import {
   addBodyweight,
+  createPastSession,
+  deleteSession,
   discardSession,
+  finishEdit,
+  moveItem,
+  planExtra,
+  resetWeekPlan,
+  skipItem,
   finishSession,
   getSettings,
   getWeekPlan,
@@ -156,5 +163,125 @@ describe('Woche speichern', () => {
     await setRunDone(db, '2026-12-17', true, '2026-12-17', 1);
     const items = await loadWeek(db, '2026-12-14', '2026-12-18');
     expect(items.find((i) => i.key === 'r:2026-12-17')?.status).toBe('done');
+  });
+});
+
+describe('Woche anpassen', () => {
+  const W = '2026-12-14';
+  const NEXT = '2026-12-21';
+  const TODAY = '2026-12-14';
+
+  it('Rücken Di → Mi, Mi ist frei: nur diese Woche, Folgewoche unverändert', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-16', mode: 'move', permanent: false });
+    const items = await loadWeek(db, W, TODAY);
+    const pull = items.find((i) => i.key === 't:pull')!;
+    expect(pull.date).toBe('2026-12-16');
+    expect(pull.moved).toBe(true);
+    const next = await loadWeek(db, NEXT, TODAY);
+    expect(next.find((i) => i.key === 't:pull')!.date).toBe('2026-12-22');
+  });
+
+  it('Rücken Di → Fr (belegt mit Beine): Tauschen', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-18', mode: 'swap', permanent: false });
+    const items = await loadWeek(db, W, TODAY);
+    expect(items.find((i) => i.key === 't:pull')!.date).toBe('2026-12-18');
+    expect(items.find((i) => i.key === 't:legs')!.date).toBe('2026-12-15');
+    const next = await loadWeek(db, NEXT, TODAY);
+    expect(next.find((i) => i.key === 't:pull')!.date).toBe('2026-12-22');
+    expect(next.find((i) => i.key === 't:legs')!.date).toBe('2026-12-25');
+  });
+
+  it('Rücken Di → Fr (belegt): Beides an diesem Tag', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-18', mode: 'both', permanent: false });
+    const items = await loadWeek(db, W, TODAY);
+    expect(items.filter((i) => i.date === '2026-12-18' && i.kind === 'strength').map((i) => i.key).sort()).toEqual([
+      't:legs',
+      't:pull',
+    ]);
+  });
+
+  it('Dauerhaft: ab dieser Woche Mittwoch, Vorwoche bleibt Dienstag', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-16', mode: 'move', permanent: true });
+    expect((await getWeekPlan(db, W)).moves).toEqual({});
+    expect((await loadWeek(db, W, TODAY)).find((i) => i.key === 't:pull')!.date).toBe('2026-12-16');
+    expect((await loadWeek(db, NEXT, TODAY)).find((i) => i.key === 't:pull')!.date).toBe('2026-12-23');
+    expect((await loadWeek(db, '2026-12-07', TODAY)).find((i) => i.key === 't:pull')!.date).toBe('2026-12-08');
+  });
+
+  it('Dauerhaft tauschen ändert beide Einheiten', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-18', mode: 'swap', permanent: true });
+    const next = await loadWeek(db, NEXT, TODAY);
+    expect(next.find((i) => i.key === 't:pull')!.date).toBe('2026-12-25');
+    expect(next.find((i) => i.key === 't:legs')!.date).toBe('2026-12-22');
+  });
+
+  it('Lauf verschieben', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 'r:2026-12-17', toDate: '2026-12-16', mode: 'move', permanent: false });
+    expect((await loadWeek(db, W, TODAY)).find((i) => i.key === 'r:2026-12-17')!.date).toBe('2026-12-16');
+  });
+
+  it('Woche zurücksetzen entfernt nur Verschiebungen, nie Trainings', async () => {
+    await moveItem(db, { weekStart: W, today: TODAY, key: 't:pull', toDate: '2026-12-16', mode: 'move', permanent: false });
+    await skipItem(db, W, TODAY, 't:legs', true);
+    const id = await startSession(db, { templateId: 'push', date: TODAY, slotWeek: W, slotKey: 't:push', now: 1 });
+    await finishSession(db, id, 2);
+    await resetWeekPlan(db, W);
+    const items = await loadWeek(db, W, TODAY);
+    expect(items.find((i) => i.key === 't:pull')!.date).toBe('2026-12-15');
+    expect(items.find((i) => i.key === 't:legs')!.status).toBe('planned');
+    expect(items.find((i) => i.key === 't:push')!.status).toBe('done');
+    expect(await db.sessions.count()).toBe(1);
+  });
+
+  it('Bonus einplanen und mit Termin starten', async () => {
+    await planExtra(db, W, TODAY, 'bonus', '2026-12-16', () => 'x1');
+    const items = await loadWeek(db, W, TODAY);
+    const b = items.find((i) => i.key === 'b:x1')!;
+    expect(b.date).toBe('2026-12-16');
+    const id = await startSession(db, { templateId: 'bonus', date: '2026-12-16', slotWeek: W, slotKey: 'b:x1', now: 5 });
+    await finishSession(db, id, 6);
+    const after = await loadWeek(db, W, '2026-12-16');
+    expect(after.find((i) => i.key === 'b:x1')!.status).toBe('done');
+  });
+});
+
+describe('Nachtragen und Bearbeiten', () => {
+  it('vergessenes Training nachtragen: erscheint als erledigt, offene Sätze fallen beim Abschließen weg', async () => {
+    const id = await createPastSession(db, { templateId: 'pull', date: '2026-12-08', slotWeek: '2026-12-07', slotKey: 't:pull' });
+    const again = await createPastSession(db, { templateId: 'pull', date: '2026-12-08', slotWeek: '2026-12-07', slotKey: 't:pull' });
+    expect(again).toBe(id);
+    let s = (await db.sessions.get(id))!;
+    expect(s.status).toBe('done');
+    expect(s.startedAt).toBe(s.finishedAt);
+    await doExercise(id, 'klimmzuege', 15, 8, s.startedAt);
+    const edited = await finishEdit(db, id);
+    s = (await db.sessions.get(id))!;
+    expect(edited?.exercises.find((e) => e.exerciseId === 'tbar-rudern')!.sets).toEqual([]);
+    expect(s.exercises.find((e) => e.exerciseId === 'klimmzuege')!.sets.every((x) => x.done)).toBe(true);
+    expect(s.restTimer).toBeNull();
+    const week = await loadWeek(db, '2026-12-07', '2026-12-15');
+    expect(week.find((i) => i.key === 't:pull')!.status).toBe('done');
+  });
+
+  it('"Letztes Mal" beim Bearbeiten: nur Trainings davor', async () => {
+    const first = await createPastSession(db, { templateId: 'pull', date: '2026-12-01', slotWeek: null, slotKey: null });
+    const f = (await db.sessions.get(first))!;
+    await doExercise(first, 'klimmzuege', 10, 8, f.startedAt);
+    await finishEdit(db, first);
+    const later = await startSession(db, { templateId: 'pull', date: '2026-12-15', slotWeek: null, slotKey: null, now: Date.parse('2026-12-15T17:00:00+01:00') });
+    await doExercise(later, 'klimmzuege', 20, 8, 1);
+    await finishSession(db, later, Date.parse('2026-12-15T18:00:00+01:00'));
+    const between = await createPastSession(db, { templateId: 'pull', date: '2026-12-08', slotWeek: null, slotKey: null });
+    const b = (await db.sessions.get(between))!;
+    const kz = b.exercises.find((e) => e.exerciseId === 'klimmzuege')!;
+    expect(kz.sets.filter((x) => x.kind === 'work').map((x) => x.weightKg)).toEqual([10, 10, 10]);
+    const last = await lastExerciseLog(db, 'klimmzuege', between, { date: b.date, startedAt: b.startedAt });
+    expect(last?.session.id).toBe(first);
+  });
+
+  it('Training löschen', async () => {
+    const id = await createPastSession(db, { templateId: 'legs', date: '2026-12-04', slotWeek: null, slotKey: null });
+    await deleteSession(db, id);
+    expect(await db.sessions.get(id)).toBeUndefined();
   });
 });

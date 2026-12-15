@@ -68,6 +68,18 @@ export function weekDates(weekStart: LocalDate): LocalDate[] {
   return [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekStart, i));
 }
 
+/** Kalenderwoche nach ISO 8601 (Woche mit dem ersten Donnerstag ist KW 1). */
+export function isoWeek(d: LocalDate): number {
+  const thursday = addDays(weekStartOf(d), 3);
+  const year = Number(thursday.slice(0, 4));
+  return Math.floor(diffDays(`${year}-01-01`, thursday) / 7) + 1;
+}
+
+/** "14.12.–20.12.2026" */
+export function formatWeekRange(weekStart: LocalDate): string {
+  return `${formatDateShort(weekStart)}–${formatDate(addDays(weekStart, 6))}`;
+}
+
 export const WEEKDAY_SHORT = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;
 export const WEEKDAY_LONG = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] as const;
 

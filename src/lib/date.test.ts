@@ -74,3 +74,15 @@ describe('lokale Kalendertage', () => {
     expect(formatDuration(-3)).toBe('0:00');
   });
 });
+
+describe('Kalenderwoche', () => {
+  it('ISO-Wochen am Jahreswechsel', async () => {
+    const { isoWeek, formatWeekRange } = await import('./date');
+    expect(isoWeek('2026-12-14')).toBe(51);
+    expect(isoWeek('2026-12-31')).toBe(53);
+    expect(isoWeek('2027-01-03')).toBe(53);
+    expect(isoWeek('2027-01-04')).toBe(1);
+    expect(isoWeek('2027-05-02')).toBe(17);
+    expect(formatWeekRange('2026-12-28')).toBe('28.12.–03.01.2027');
+  });
+});

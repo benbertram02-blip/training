@@ -59,15 +59,17 @@ export function TodayScreen() {
   const tById = new Map(templates.map((t) => [t.id, t]));
   const exById = new Map(exercises.map((e) => [e.id, e]));
   const todays = items.filter((i) => i.date === today);
-  const strength = todays.filter((i) => i.kind === 'strength' && !i.isBonus);
+  // Feste Einheiten und eingeplante Bonus-Einheiten (b:) – ungeplante Trainings (x:) extra
+  const strength = todays.filter((i) => i.kind === 'strength' && !i.key.startsWith('x:'));
   const runs = todays.filter((i) => i.kind === 'run');
-  const bonusToday = todays.filter((i) => i.isBonus);
+  const bonusToday = todays.filter((i) => i.key.startsWith('x:'));
+  const plannedBonusToday = strength.some((i) => i.isBonus);
   const plannedStrength = strength.filter((i) => i.status === 'planned');
   const legHints = legsBeforeRunHints(items);
   const bonusHint = bonusNeighbourHint(today, around);
   const bonusTemplate = templates.find((t) => t.kind === 'bonus');
   const daysToRace = diffDays(today, RACE_DATE);
-  const isRestDay = strength.length === 0;
+  const isRestDay = strength.filter((i) => !i.isBonus).length === 0;
   const nextStrength = [...items, ...nextWeek].find((i) => i.kind === 'strength' && i.date > today && i.status === 'planned');
 
   const start = (templateId: string, item: WeekItem | null) =>
@@ -87,7 +89,10 @@ export function TodayScreen() {
   if (active) primary = { label: 'Training fortsetzen', onClick: () => go(paths.workout(active.id)) };
   else if (plannedStrength[0] && plannedStrength[0].templateId) {
     const first = plannedStrength[0];
-    primary = { label: 'Training starten', onClick: () => void start(first.templateId!, first) };
+    primary = {
+      label: first.isBonus ? 'Bonus-Einheit starten' : 'Training starten',
+      onClick: () => void start(first.templateId!, first),
+    };
   } else if (isRestDay && runs.length === 0 && bonusTemplate) {
     // Kompletter Ruhetag: Bonus ist die einzige Option.
     primary = { label: 'Bonus-Einheit starten', onClick: () => void start(bonusTemplate.id, null) };
@@ -132,7 +137,10 @@ export function TodayScreen() {
               template={t}
               exById={exById}
               session={session}
-              hints={legHints.filter((h) => h.key === item.key).map((h) => h.text)}
+              hints={[
+                ...legHints.filter((h) => h.key === item.key).map((h) => h.text),
+                ...(item.isBonus && item.status === 'planned' && bonusHint ? [bonusHint] : []),
+              ]}
               showStart={item.status === 'planned' && plannedStrength[0]?.key !== item.key && !active}
               onStart={() => void start(t.id, item)}
               busy={busy}
@@ -156,7 +164,7 @@ export function TodayScreen() {
                 {nextStrength.title}
               </p>
             )}
-            {bonusTemplate && !active && (
+            {bonusTemplate && !active && !plannedBonusToday && (
               <BonusInfo
                 template={bonusTemplate}
                 exById={exById}
@@ -170,7 +178,7 @@ export function TodayScreen() {
 
         {!runFirst && runCards}
 
-        {!isRestDay && bonusTemplate && !active && (
+        {!isRestDay && bonusTemplate && !active && !plannedBonusToday && (
           <Card className="!p-3">
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
@@ -233,7 +241,7 @@ function StrengthCard({
     <Card className={done ? 'opacity-95' : ''}>
       <div className="flex items-center justify-between gap-2">
         <Eyebrow className="flex items-center gap-1.5 !text-accent-text">
-          <IconDumbbell size={16} /> Kraft · {WEEKDAY_SHORT[weekdayOf(item.date)]}
+          <IconDumbbell size={16} /> {item.isBonus ? 'Bonus' : 'Kraft'} · {WEEKDAY_SHORT[weekdayOf(item.date)]}
         </Eyebrow>
         <span className={`text-[13px] ${item.status === 'active' ? 'font-semibold text-accent-text' : 'text-muted'}`}>
           {itemStatusText(item)}
@@ -328,7 +336,7 @@ function DoneBonusCard({ item, session }: { item: WeekItem; session: Session | u
   return (
     <Card>
       <Eyebrow className="flex items-center gap-1.5 !text-accent-text">
-        <IconDumbbell size={16} /> Bonus · {itemStatusText(item)}
+        <IconDumbbell size={16} /> {item.isBonus ? 'Bonus' : 'Kraft'} · {itemStatusText(item)}
       </Eyebrow>
       <h2 className="mt-1 text-[20px] font-bold">{item.title}</h2>
       {session && (

@@ -109,6 +109,9 @@ export const weekPlanSchema = z.object({
   weekStart: localDate,
   moves: z.record(z.string(), localDate),
   skipped: z.array(z.string()),
+  extras: z
+    .array(z.object({ key: z.string().regex(/^b:/), templateId: z.string().min(1), date: localDate }))
+    .optional(),
 });
 
 export const runLogSchema = z.object({

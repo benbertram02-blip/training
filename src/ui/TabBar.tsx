@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { IconMore, IconProgress, IconToday, IconWeek } from './icons';
-import { go, paths, type Route } from './router';
+import { go, paths, tabOf, type Route } from './router';
 
-const TABS: Array<{ name: Route['name']; label: string; path: string; icon: ReactNode }> = [
+const TABS: Array<{ name: NonNullable<ReturnType<typeof tabOf>>; label: string; path: string; icon: ReactNode }> = [
   { name: 'today', label: 'Heute', path: paths.today, icon: <IconToday /> },
   { name: 'week', label: 'Woche', path: paths.week, icon: <IconWeek /> },
   { name: 'progress', label: 'Fortschritt', path: paths.progress, icon: <IconProgress /> },
@@ -14,7 +14,7 @@ export function TabBar({ route }: { route: Route }) {
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur" aria-label="Bereiche">
       <ul className="mx-auto grid h-16 max-w-md grid-cols-4">
         {TABS.map((t) => {
-          const active = route.name === t.name;
+          const active = tabOf(route) === t.name;
           return (
             <li key={t.name}>
               <button

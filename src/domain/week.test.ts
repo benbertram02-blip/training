@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SEED_TEMPLATES } from './seed';
 import type { RunLog, Session, Template } from './types';
 import {
+  addExtra,
   applyMove,
   applyPermanent,
+  isEmptyWeekPlan,
+  previewMove,
+  removeExtra,
   bonusNeighbourHint,
   conflictsAt,
   emptyWeekPlan,
@@ -243,5 +247,84 @@ describe('Hinweise', () => {
   it('Bonus am Sonntag vor Brust am Montag der Folgewoche', () => {
     const next = resolveWeek({ weekStart: NEXT, today: W, templates: SEED_TEMPLATES, weekPlan: null, sessions: [], runLogs: [] });
     expect(bonusNeighbourHint('2026-12-20', [...resolve(), ...next])).toContain('Brust (Mo)');
+  });
+});
+
+describe('Bonus einplanen', () => {
+  const plan = addExtra(emptyWeekPlan(W), { key: 'b:1', templateId: 'bonus', date: '2026-12-16' });
+
+  it('erscheint als Bonus am gewählten Tag', () => {
+    const b = at(resolve({ weekPlan: plan }), 'b:1');
+    expect(b.date).toBe('2026-12-16');
+    expect(b.isBonus).toBe(true);
+    expect(b.status).toBe('planned');
+    expect(b.shortTitle).toBe('Bonus');
+  });
+
+  it('Hinweis: Mi direkt nach Rücken (Di)', () => {
+    expect(bonusNeighbourHint('2026-12-16', resolve({ weekPlan: plan }))).toContain('direkt nach Rücken (Di)');
+  });
+
+  it('lässt sich verschieben und tauschen', () => {
+    const items = resolve({ weekPlan: plan });
+    const moved = applyMove(plan, items, 'b:1', '2026-12-19', 'move');
+    expect(at(resolve({ weekPlan: moved }), 'b:1').date).toBe('2026-12-19');
+    // Tauschen mit Rücken: Rücken auf Mi, Bonus auf Di
+    const swapped = applyMove(plan, items, 't:pull', '2026-12-16', 'swap');
+    const after = resolve({ weekPlan: swapped });
+    expect(at(after, 't:pull').date).toBe('2026-12-16');
+    expect(at(after, 'b:1').date).toBe('2026-12-15');
+  });
+
+  it('nur innerhalb der Woche', () => {
+    expect(() => addExtra(emptyWeekPlan(W), { key: 'b:2', templateId: 'bonus', date: NEXT })).toThrow();
+  });
+
+  it('erledigter Bonus bleibt sichtbar, auch wenn die Planung entfernt wird', () => {
+    const done = session({ id: 'bx', templateId: 'bonus', isBonus: true, date: '2026-12-16', slotKey: 'b:1' });
+    const withPlan = resolve({ weekPlan: plan, sessions: [done] });
+    expect(at(withPlan, 'b:1').status).toBe('done');
+    const removed = resolve({ weekPlan: removeExtra(plan, 'b:1'), sessions: [done] });
+    expect(removed.find((i) => i.sessionId === 'bx')?.date).toBe('2026-12-16');
+  });
+
+  it('leerer Plan wird erkannt', () => {
+    expect(isEmptyWeekPlan(emptyWeekPlan(W))).toBe(true);
+    expect(isEmptyWeekPlan(plan)).toBe(false);
+    expect(isEmptyWeekPlan(removeExtra(plan, 'b:1'))).toBe(true);
+  });
+});
+
+describe('Eingetragenes verschwindet nie', () => {
+  it('Training, dessen Einheit diese Woche keinen Tag mehr hat, wird trotzdem gezeigt', () => {
+    const templates = SEED_TEMPLATES.map((t) =>
+      t.id === 'pull' ? { ...t, schedule: [...t.schedule, { fromWeek: W, weekday: null }] } : t,
+    );
+    const done = session({ id: 'p1', date: '2026-12-15' });
+    const items = resolve({ templates, sessions: [done] });
+    expect(items.find((i) => i.sessionId === 'p1')?.status).toBe('done');
+  });
+
+  it('Tauschen hebt "ausgelassen" bei beiden auf', () => {
+    let plan = setSkipped(emptyWeekPlan(W), 't:legs', true);
+    const items = resolve({ weekPlan: plan });
+    plan = applyMove(plan, items, 't:pull', '2026-12-18', 'swap');
+    const after = resolve({ weekPlan: plan });
+    expect(at(after, 't:legs').status).toBe('planned');
+    expect(at(after, 't:legs').date).toBe('2026-12-15');
+  });
+});
+
+describe('Vorschau beim Verschieben', () => {
+  it('Beine auf Mi: Hinweis vor dem Lauf am Donnerstag erscheint schon vorher', () => {
+    const items = resolve();
+    expect(legsBeforeRunHints(items)).toEqual([]);
+    const preview = previewMove(items, 't:legs', '2026-12-16', 'move');
+    expect(legsBeforeRunHints(preview).map((h) => h.text)).toEqual(['Beintraining direkt vor dem Lauf am Donnerstag.']);
+  });
+  it('Tauschen verschiebt beide', () => {
+    const preview = previewMove(resolve(), 't:pull', '2026-12-18', 'swap');
+    expect(at(preview, 't:legs').date).toBe('2026-12-15');
+    expect(at(preview, 't:pull').date).toBe('2026-12-18');
   });
 });

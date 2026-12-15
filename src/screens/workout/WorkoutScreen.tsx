@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db } from '../../db/instance';
-import { discardSession, finishSession, lastExerciseLog, mutateSession } from '../../db/repo';
+import { deleteSession, discardSession, finishEdit, finishSession, lastExerciseLog, mutateSession } from '../../db/repo';
 import { suggestNext } from '../../domain/progression';
 import {
   addSet,
@@ -23,13 +23,13 @@ import {
   type RemovedSet,
 } from '../../domain/session';
 import type { Exercise, Session, SessionExercise, SetEntry } from '../../domain/types';
-import { formatDuration } from '../../lib/date';
+import { formatDate, formatDuration } from '../../lib/date';
 import { formatKg } from '../../lib/format';
 import { Button, MenuItem, Sheet } from '../../ui/components';
 import { unlockAudio } from '../../ui/feedback';
 import { useNow, useTapGuard, useWakeLock } from '../../ui/hooks';
 import { IconBack, IconDown, IconNote, IconPlus, IconSkip, IconSwap, IconTrash, IconUp } from '../../ui/icons';
-import { go, paths } from '../../ui/router';
+import { back, go, paths } from '../../ui/router';
 import { useToast } from '../../ui/toast';
 import { ExerciseCard, type SetHandlers } from './ExerciseCard';
 import { RestTimerBar } from './RestTimerBar';
@@ -41,20 +41,31 @@ type SheetState =
   | { type: 'note'; exerciseId: string }
   | { type: 'finish' }
   | { type: 'discard' }
+  | { type: 'delete' }
+  | { type: 'empty' }
   | null;
 
-export function WorkoutScreen({ id }: { id: string }) {
+/**
+ * live: laufendes Training (Timer, Bildschirm bleibt an).
+ * edit: abgeschlossenes Training nachträglich ändern oder nachtragen.
+ */
+export function WorkoutScreen({ id, mode = 'live' }: { id: string; mode?: 'live' | 'edit' }) {
+  const editing = mode === 'edit';
   const session = useLiveQuery(async () => (await db.sessions.get(id)) ?? null, [id]);
   const settings = useLiveQuery(() => db.settings.get('app'), []);
   const catalog = useLiveQuery(() => db.exercises.toArray(), []);
   const exIdsKey = session ? session.exercises.map((e) => e.exerciseId).join('|') : '';
+  // Beim Bearbeiten zählt nur, was VOR diesem Training war.
+  const before = editing && session ? `${session.date}|${session.startedAt}` : '';
   const lastLogs = useLiveQuery(async () => {
     const map: Record<string, SessionExercise | null> = {};
+    const [date, startedAt] = before ? before.split('|') : [];
+    const limit = date && startedAt ? { date, startedAt: Number(startedAt) } : undefined;
     for (const exId of exIdsKey.split('|').filter(Boolean)) {
-      map[exId] = (await lastExerciseLog(db, exId, id))?.exercise ?? null;
+      map[exId] = (await lastExerciseLog(db, exId, id, limit))?.exercise ?? null;
     }
     return map;
-  }, [exIdsKey, id]);
+  }, [exIdsKey, id, before]);
 
   const toast = useToast();
   const guard = useTapGuard();
@@ -74,10 +85,12 @@ export function WorkoutScreen({ id }: { id: string }) {
     [id, toast],
   );
 
-  // Abgeschlossen? Dann zur Zusammenfassung.
+  // Abgeschlossen? Dann zur Zusammenfassung. Läuft es noch? Dann nicht im Bearbeiten-Modus.
   useEffect(() => {
-    if (session && session.status === 'done') go(paths.summary(session.id), { replace: true });
-  }, [session]);
+    if (!session) return;
+    if (!editing && session.status === 'done') go(paths.summary(session.id), { replace: true });
+    if (editing && session.status === 'active') go(paths.workout(session.id), { replace: true });
+  }, [session, editing]);
 
   // Nach dem Öffnen dorthin scrollen, wo es weitergeht.
   const scrolled = useRef(false);
@@ -115,7 +128,8 @@ export function WorkoutScreen({ id }: { id: string }) {
         }
         (document.activeElement as HTMLElement | null)?.blur?.();
         const tappedAt = Date.now(); // Zeitpunkt des Tippens, nicht des Speicherns
-        void save((s) => completeSet(s, set.id, tappedAt)).then((next) => {
+        // Beim Bearbeiten gibt es keine Pause.
+        void save((s) => (editing ? clearTimer(completeSet(s, set.id, tappedAt)) : completeSet(s, set.id, tappedAt))).then((next) => {
           const f = next ? findSet(next, set.id) : null;
           if (f && !f.set.done) {
             // Wert fehlt: direkt ins leere Feld springen.
@@ -132,7 +146,7 @@ export function WorkoutScreen({ id }: { id: string }) {
         });
       },
     }),
-    [save, guard],
+    [save, guard, editing],
   );
 
   if (session === undefined || !catalog || !lastLogs) return <div className="h-dvh" />;
@@ -163,6 +177,17 @@ export function WorkoutScreen({ id }: { id: string }) {
   };
 
   const sheetEx = sheet && 'exKey' in sheet ? session.exercises.find((e) => e.key === sheet.exKey) : undefined;
+
+  /** Bearbeiten beenden: offene Sätze fallen weg. Ohne abgehakten Satz erst fragen. */
+  const doneEditing = async () => {
+    const doneSets = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+    if (doneSets === 0) {
+      setSheet({ type: 'empty' });
+      return;
+    }
+    await finishEdit(db, id);
+    back(paths.session(id));
+  };
   const sheetSet = sheet?.type === 'set' ? findSet(session, sheet.setId) : null;
 
   return (
@@ -173,8 +198,8 @@ export function WorkoutScreen({ id }: { id: string }) {
         <div className="mx-auto flex h-14 max-w-md items-center gap-1 px-1.5">
           <button
             type="button"
-            onClick={() => go(paths.today)}
-            aria-label="Zur Übersicht (Training läuft weiter)"
+            onClick={() => (editing ? void doneEditing() : go(paths.today))}
+            aria-label={editing ? 'Zurück (Änderungen sind gespeichert)' : 'Zur Übersicht (Training läuft weiter)'}
             className="grid h-12 w-12 shrink-0 place-items-center rounded-full active:bg-surface-2"
           >
             <IconBack />
@@ -182,10 +207,15 @@ export function WorkoutScreen({ id }: { id: string }) {
           <div className="min-w-0 flex-1 text-center">
             <div className="truncate text-[16px] leading-tight font-semibold">{session.name}</div>
             <div className="tnum text-[13px] text-muted">
-              <Elapsed startedAt={session.startedAt} /> · {doneWork}/{allWork.length} Sätze
+              {editing ? `Bearbeiten · ${formatDate(session.date)}` : <Elapsed startedAt={session.startedAt} />} · {doneWork}/
+              {allWork.length} Sätze
             </div>
           </div>
-          <Button variant="primary" className="!min-h-11 shrink-0 !px-4" onClick={() => setSheet({ type: 'finish' })}>
+          <Button
+            variant="primary"
+            className="!min-h-11 shrink-0 !px-4"
+            onClick={() => (editing ? void doneEditing() : setSheet({ type: 'finish' }))}
+          >
             Fertig
           </Button>
         </div>
@@ -194,7 +224,7 @@ export function WorkoutScreen({ id }: { id: string }) {
       <main className="mx-auto max-w-md space-y-3 px-3 pt-3">
         {session.exercises.map((ex) => {
           const last = lastLogs[ex.exerciseId] ?? null;
-          const suggestion = progressionOn ? suggestNext(last, ex.target) : null;
+          const suggestion = progressionOn && !editing ? suggestNext(last, ex.target) : null;
           return (
             <ExerciseCard
               key={ex.key}
@@ -222,14 +252,28 @@ export function WorkoutScreen({ id }: { id: string }) {
           );
         })}
 
-        <div className="space-y-2 pt-2 pb-4">
-          <Button variant="primary" size="lg" className="w-full" onClick={() => setSheet({ type: 'finish' })}>
-            Training beenden
-          </Button>
-          <Button variant="danger" className="w-full" onClick={() => setSheet({ type: 'discard' })}>
-            Training verwerfen
-          </Button>
-        </div>
+        {editing ? (
+          <div className="space-y-2 pt-2 pb-4">
+            <p className="px-1 text-[13px] text-muted">
+              Änderungen sind sofort gespeichert. Nicht abgehakte Sätze fallen beim Schließen weg.
+            </p>
+            <Button variant="primary" size="lg" className="w-full" onClick={() => void doneEditing()}>
+              Fertig
+            </Button>
+            <Button variant="danger" className="w-full" onClick={() => setSheet({ type: 'delete' })}>
+              Training löschen
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-2 pt-2 pb-4">
+            <Button variant="primary" size="lg" className="w-full" onClick={() => setSheet({ type: 'finish' })}>
+              Training beenden
+            </Button>
+            <Button variant="danger" className="w-full" onClick={() => setSheet({ type: 'discard' })}>
+              Training verwerfen
+            </Button>
+          </div>
+        )}
       </main>
 
       {/* Der Timer bleibt immer an seinem Platz: würde er beim Tippen verschwinden und
@@ -337,6 +381,34 @@ export function WorkoutScreen({ id }: { id: string }) {
           </Button>
           <Button variant="ghost" className="w-full" onClick={() => setSheet(null)}>
             Abbrechen
+          </Button>
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={sheet?.type === 'delete' || sheet?.type === 'empty'}
+        onClose={() => setSheet(null)}
+        title={sheet?.type === 'empty' ? 'Kein Satz abgehakt' : 'Training löschen?'}
+      >
+        <p className="text-[15px] text-muted">
+          {sheet?.type === 'empty'
+            ? 'Ohne abgehakten Satz bleibt von diesem Training nichts übrig. Löschen oder weiter eintragen?'
+            : `Das Training „${session.name}“ vom ${formatDate(session.date)} wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.`}
+        </p>
+        <div className="mt-4 space-y-2">
+          <Button
+            className="w-full !bg-danger !text-white"
+            size="lg"
+            onClick={async () => {
+              setSheet(null);
+              await deleteSession(db, id);
+              back(paths.history);
+            }}
+          >
+            Training löschen
+          </Button>
+          <Button variant="ghost" className="w-full" onClick={() => setSheet(null)}>
+            {sheet?.type === 'empty' ? 'Weiter eintragen' : 'Abbrechen'}
           </Button>
         </div>
       </Sheet>

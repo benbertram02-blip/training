@@ -149,6 +149,15 @@ export interface WeekPlan {
   moves: Record<string, LocalDate>;
   /** bewusst ausgelassen */
   skipped: string[];
+  /** Zusätzlich eingeplante Einheiten (Bonus), nur in dieser Woche. Fehlt in alten Daten. */
+  extras?: PlannedExtra[];
+}
+
+export interface PlannedExtra {
+  /** "b:<id>" */
+  key: string;
+  templateId: string;
+  date: LocalDate;
 }
 
 /** Ein abgehakter Lauf. Getrennt vom Krafttraining (spätere Strava-Anbindung). */

@@ -6,9 +6,10 @@ import { MoreScreen } from './screens/MoreScreen';
 import { Onboarding } from './screens/Onboarding';
 import { Placeholder } from './screens/Placeholder';
 import { TodayScreen } from './screens/TodayScreen';
+import { WeekScreen } from './screens/WeekScreen';
 import { SummaryScreen } from './screens/workout/SummaryScreen';
 import { WorkoutScreen } from './screens/workout/WorkoutScreen';
-import { go, paths, useRoute } from './ui/router';
+import { go, paths, tabOf, useRoute } from './ui/router';
 import { TabBar } from './ui/TabBar';
 import { ToastProvider } from './ui/toast';
 
@@ -52,18 +53,24 @@ export function App() {
     );
   }
 
-  const withTabs = route.name === 'today' || route.name === 'week' || route.name === 'progress' || route.name === 'more';
+  const withTabs = tabOf(route) !== null;
 
   let screen;
   switch (route.name) {
     case 'workout':
       screen = <WorkoutScreen key={route.id} id={route.id} />;
       break;
+    case 'edit':
+      screen = <WorkoutScreen key={`e${route.id}`} id={route.id} mode="edit" />;
+      break;
     case 'summary':
       screen = <SummaryScreen key={route.id} id={route.id} />;
       break;
+    case 'session':
+      screen = <SummaryScreen key={`v${route.id}`} id={route.id} mode="view" />;
+      break;
     case 'week':
-      screen = <Placeholder title="Woche" text="Die Wochenansicht mit Verschieben kommt im nächsten Schritt." />;
+      screen = <WeekScreen weekStart={route.weekStart} />;
       break;
     case 'progress':
       screen = <Placeholder title="Fortschritt" text="Verlauf, Diagramme und Countdown kommen im nächsten Schritt." />;

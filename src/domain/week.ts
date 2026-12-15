@@ -9,7 +9,7 @@ import {
   type Weekday,
 } from '../lib/date';
 import { runsInWeek, runTitle, type PlannedRun } from './runPlan';
-import type { RunLog, Session, Template, WeekPlan } from './types';
+import type { PlannedExtra, RunLog, Session, Template, WeekPlan } from './types';
 
 /**
  * Wochenansicht: Grundplan + Verschiebungen dieser Woche + erledigte Trainings.
@@ -39,6 +39,7 @@ export interface WeekItem {
 
 export const templateKey = (templateId: string) => `t:${templateId}`;
 export const runKey = (runId: string) => `r:${runId}`;
+export const isExtraKey = (key: string) => key.startsWith('b:');
 
 export function emptyWeekPlan(weekStart: LocalDate): WeekPlan {
   return { weekStart, moves: {}, skipped: [] };
@@ -135,9 +136,42 @@ export function resolveWeek(input: ResolveInput): WeekItem[] {
     });
   }
 
-  // Bonus und ungeplante Trainings erscheinen an ihrem Tag.
+  // Eingeplante Bonus-Einheiten
+  const tById = new Map(templates.map((t) => [t.id, t]));
+  for (const extra of plan.extras ?? []) {
+    const t = tById.get(extra.templateId);
+    if (!t) continue;
+    const linked = input.sessions.filter((s) => s.slotWeek === weekStart && s.slotKey === extra.key);
+    const session = linked.find((s) => s.status === 'done') ?? linked.find((s) => s.status === 'active') ?? null;
+    let status: ItemStatus;
+    if (session) status = session.status === 'done' ? 'done' : 'active';
+    else if (extra.date < today) status = 'skipped';
+    else status = 'planned';
+    const date = session ? session.date : extra.date;
+    items.push({
+      key: extra.key,
+      kind: 'strength',
+      date,
+      originalDate: extra.date,
+      moved: false,
+      status,
+      title: t.name,
+      shortTitle: t.kind === 'bonus' ? 'Bonus' : t.shortName,
+      templateId: t.id,
+      sessionId: session?.id ?? null,
+      run: null,
+      runLog: null,
+      isBonus: t.kind === 'bonus',
+      legs: t.legs,
+      nearBonusHint: t.nearBonusHint,
+    });
+  }
+
+  // Bonus und ungeplante Trainings erscheinen an ihrem Tag – auch solche, deren
+  // Termin es nicht mehr gibt (z. B. Plan geändert): Eingetragenes verschwindet nie.
+  const shown = new Set(items.map((i) => i.sessionId).filter((id): id is string => id !== null));
   for (const s of input.sessions) {
-    if (s.slotKey !== null || s.date < weekStart || s.date > weekEnd) continue;
+    if (shown.has(s.id) || s.date < weekStart || s.date > weekEnd) continue;
     items.push({
       key: `x:${s.id}`,
       kind: 'strength',
@@ -195,15 +229,50 @@ export function applyMove(
   const offset = diffDays(plan.weekStart, toDate);
   if (offset < 0 || offset > 6) throw new Error('Verschieben geht nur innerhalb der Woche.');
   const moves = { ...plan.moves };
+  let extras = plan.extras ? [...plan.extras] : undefined;
   const setDate = (it: WeekItem, d: LocalDate) => {
-    if (d === it.originalDate) delete moves[it.key];
+    if (isExtraKey(it.key)) {
+      // Eingeplanter Bonus: Datum direkt ändern
+      extras = (extras ?? []).map((e) => (e.key === it.key ? { ...e, date: d } : e));
+    } else if (d === it.originalDate) delete moves[it.key];
     else moves[it.key] = d;
   };
-  if (mode === 'swap') {
-    for (const c of conflictsAt(items, key, toDate)) setDate(c, item.date);
-  }
+  const swapped = mode === 'swap' ? conflictsAt(items, key, toDate) : [];
+  for (const c of swapped) setDate(c, item.date);
   setDate(item, toDate);
-  return { ...plan, moves, skipped: plan.skipped.filter((k) => k !== key) };
+  const skippedKeys = new Set([key, ...swapped.map((c) => c.key)]);
+  const next: WeekPlan = { ...plan, moves, skipped: plan.skipped.filter((k) => !skippedKeys.has(k)) };
+  if (extras) next.extras = extras;
+  return next;
+}
+
+/** Bonus (oder andere Einheit) zusätzlich an einem Tag einplanen. */
+export function addExtra(plan: WeekPlan, extra: PlannedExtra): WeekPlan {
+  if (!isExtraKey(extra.key)) throw new Error('Ungültiger Schlüssel');
+  const offset = diffDays(plan.weekStart, extra.date);
+  if (offset < 0 || offset > 6) throw new Error('Einplanen geht nur innerhalb der Woche.');
+  return { ...plan, extras: [...(plan.extras ?? []).filter((e) => e.key !== extra.key), extra] };
+}
+
+export function removeExtra(plan: WeekPlan, key: string): WeekPlan {
+  return { ...plan, extras: (plan.extras ?? []).filter((e) => e.key !== key) };
+}
+
+/** Leer = nichts mehr anders als im Grundplan. */
+export function isEmptyWeekPlan(plan: WeekPlan): boolean {
+  return Object.keys(plan.moves).length === 0 && plan.skipped.length === 0 && (plan.extras ?? []).length === 0;
+}
+
+/** Wie die Woche nach dem Verschieben aussähe (für Hinweise vor dem Bestätigen). */
+export function previewMove(items: readonly WeekItem[], key: string, toDate: LocalDate, mode: MoveMode): WeekItem[] {
+  const item = items.find((i) => i.key === key);
+  if (!item) return [...items];
+  const swapped = new Set(mode === 'swap' ? conflictsAt(items, key, toDate).map((c) => c.key) : []);
+  return items.map((i) => {
+    if (i.key === key) return { ...i, date: toDate, status: i.status === 'skipped' ? 'planned' : i.status };
+    if (swapped.has(i.key)) return { ...i, date: item.date };
+    return i;
+  });
 }
 
 export function setSkipped(plan: WeekPlan, key: string, skipped: boolean): WeekPlan {
@@ -211,7 +280,10 @@ export function setSkipped(plan: WeekPlan, key: string, skipped: boolean): WeekP
   return { ...plan, skipped: skipped ? [...rest, key] : rest };
 }
 
-/** "Woche zurücksetzen": nur Verschiebungen weg, eingetragene Trainings bleiben. */
+/**
+ * "Woche zurücksetzen": Verschiebungen, Auslassungen und eingeplante Extras weg.
+ * Eingetragene Trainings bleiben (sie hängen an der Sitzung, nicht am Plan).
+ */
 export function resetWeek(plan: WeekPlan): WeekPlan {
   return emptyWeekPlan(plan.weekStart);
 }

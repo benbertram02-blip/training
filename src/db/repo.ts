@@ -1,4 +1,4 @@
-import { addDays, weekStartOf, type LocalDate } from '../lib/date';
+import { addDays, parseLocal, weekdayOf, weekStartOf, type LocalDate } from '../lib/date';
 import { bodyweightAt } from '../domain/load';
 import { defaultSettings } from '../domain/seed';
 import {
@@ -10,7 +10,20 @@ import {
   type MakeId,
 } from '../domain/session';
 import type { RunLog, Session, SessionExercise, Settings, WeekPlan } from '../domain/types';
-import { emptyWeekPlan, resolveWeek, type WeekItem } from '../domain/week';
+import {
+  addExtra,
+  applyMove,
+  applyPermanent,
+  canMove,
+  conflictsAt,
+  emptyWeekPlan,
+  isEmptyWeekPlan,
+  removeExtra,
+  resolveWeek,
+  setSkipped,
+  type MoveMode,
+  type WeekItem,
+} from '../domain/week';
 import type { AppDB } from './db';
 
 /** Alle Lese- und Schreibzugriffe. Jede Änderung wird sofort gespeichert. */
@@ -53,11 +66,14 @@ export async function lastExerciseLog(
   db: AppDB,
   exerciseId: string,
   excludeSessionId?: string,
+  /** Nur Trainings vor diesem Zeitpunkt (beim Bearbeiten alter Trainings) */
+  before?: { date: LocalDate; startedAt: number },
 ): Promise<LastLog | null> {
   const list = await db.sessions.where('exerciseIds').equals(exerciseId).toArray();
   list.sort((a, b) => (a.date === b.date ? b.startedAt - a.startedAt : a.date < b.date ? 1 : -1));
   for (const s of list) {
     if (s.status !== 'done' || s.id === excludeSessionId) continue;
+    if (before && (s.date > before.date || (s.date === before.date && s.startedAt >= before.startedAt))) continue;
     const ex = s.exercises.find((e) => e.exerciseId === exerciseId && !e.skipped && e.sets.some((x) => x.done));
     if (ex) return { session: s, exercise: ex };
   }
@@ -136,6 +152,63 @@ export async function finishSession(db: AppDB, id: string, now: number): Promise
   return mutateSession(db, id, (s) => (s.status === 'done' ? s : finishPure(s, now)));
 }
 
+/**
+ * Training nachtragen (z. B. vergessen einzutragen): wird als abgeschlossenes
+ * Training angelegt und danach im Bearbeiten-Modus ausgefüllt.
+ */
+export async function createPastSession(
+  db: AppDB,
+  input: { templateId: string; date: LocalDate; slotWeek: LocalDate | null; slotKey: string | null; makeId?: MakeId },
+): Promise<string> {
+  const makeId = input.makeId ?? defaultMakeId;
+  return db.transaction('rw', [db.sessions, db.templates, db.exercises, db.bodyweights], async () => {
+    if (input.slotKey && input.slotWeek) {
+      const existing = await db.sessions.where('slotWeek').equals(input.slotWeek).toArray();
+      const same = existing.find((s) => s.slotKey === input.slotKey);
+      if (same) return same.id;
+    }
+    const t = await db.templates.get(input.templateId);
+    if (!t) throw new Error('Diese Einheit gibt es nicht mehr.');
+    const at = parseLocal(input.date).getTime();
+    const catalog = await db.exercises.bulkGet(t.exercises.map((p) => p.exerciseId));
+    const bw = bodyweightAt(await db.bodyweights.toArray(), input.date);
+    const exercises: SessionExercise[] = [];
+    for (let i = 0; i < t.exercises.length; i++) {
+      const planned = t.exercises[i]!;
+      const ex = catalog[i];
+      if (!ex) continue;
+      const last = await lastExerciseLog(db, ex.id, undefined, { date: input.date, startedAt: at });
+      exercises.push(buildSessionExercise(planned, ex, last?.exercise ?? null, makeId));
+    }
+    const base = newSession({
+      id: makeId(),
+      templateId: t.id,
+      name: t.name,
+      isBonus: t.kind === 'bonus',
+      date: input.date,
+      now: at,
+      bodyweightKg: bw,
+      slotWeek: input.slotWeek,
+      slotKey: input.slotKey,
+      exercises,
+    });
+    // Abgeschlossen, aber mit offenen Sätzen zum Abhaken; Dauer unbekannt (Start = Ende).
+    const session: Session = { ...base, status: 'done', finishedAt: at };
+    await db.sessions.add(session);
+    return session.id;
+  });
+}
+
+/** Bearbeiten beenden: nicht abgehakte Sätze fallen weg, Zeitpunkte bleiben. */
+export async function finishEdit(db: AppDB, id: string): Promise<Session | null> {
+  return mutateSession(db, id, (s) => finishPure(s, s.finishedAt ?? s.startedAt));
+}
+
+/** Abgeschlossenes Training endgültig löschen (nur nach Rückfrage in der Oberfläche). */
+export async function deleteSession(db: AppDB, id: string): Promise<void> {
+  await db.sessions.delete(id);
+}
+
 export async function discardSession(db: AppDB, id: string): Promise<void> {
   await db.transaction('rw', db.sessions, async () => {
     const s = await db.sessions.get(id);
@@ -150,7 +223,7 @@ export async function getWeekPlan(db: AppDB, weekStart: LocalDate): Promise<Week
 }
 
 export async function saveWeekPlan(db: AppDB, plan: WeekPlan): Promise<void> {
-  if (Object.keys(plan.moves).length === 0 && plan.skipped.length === 0) {
+  if (isEmptyWeekPlan(plan)) {
     await db.weekPlans.delete(plan.weekStart);
   } else {
     await db.weekPlans.put(plan);
@@ -183,6 +256,82 @@ export async function loadAround(db: AppDB, date: LocalDate, today: LocalDate): 
   const weeks = new Set([weekStartOf(addDays(date, -1)), weekStartOf(date), weekStartOf(addDays(date, 1))]);
   const all = await Promise.all([...weeks].map((w) => loadWeek(db, w, today)));
   return all.flat();
+}
+
+const WEEK_TABLES = (db: AppDB) => [db.weekPlans, db.templates, db.sessions, db.runLogs];
+
+/** Wochenplan lesen, ändern, speichern – in einem Schritt. */
+async function changeWeek(
+  db: AppDB,
+  weekStart: LocalDate,
+  today: LocalDate,
+  fn: (plan: WeekPlan, items: WeekItem[]) => WeekPlan | Promise<WeekPlan>,
+): Promise<void> {
+  await db.transaction('rw', WEEK_TABLES(db), async () => {
+    const plan = await getWeekPlan(db, weekStart);
+    const items = await loadWeek(db, weekStart, today);
+    await saveWeekPlan(db, await fn(plan, items));
+  });
+}
+
+export interface MoveInput {
+  weekStart: LocalDate;
+  today: LocalDate;
+  key: string;
+  toDate: LocalDate;
+  mode: MoveMode;
+  /** Ab dieser Woche dauerhaft an diesem Wochentag (nur feste Einheiten) */
+  permanent: boolean;
+}
+
+/**
+ * Termin verschieben. Nur diese Woche: Eintrag in weekPlans.
+ * Dauerhaft: neuer Wochentag in der Einheit ab dieser Woche; frühere Wochen bleiben.
+ */
+export async function moveItem(db: AppDB, input: MoveInput): Promise<void> {
+  const { weekStart, today, key, toDate, mode, permanent } = input;
+  await changeWeek(db, weekStart, today, async (plan, items) => {
+    const item = items.find((i) => i.key === key);
+    if (!item || !canMove(item)) return plan;
+    const swapped = mode === 'swap' ? conflictsAt(items, key, toDate) : [];
+    let next = applyMove(plan, items, key, toDate, mode);
+    if (!permanent) return next;
+    const changes = [{ it: item, date: toDate }, ...swapped.map((c) => ({ it: c, date: item.date }))];
+    for (const { it, date } of changes) {
+      if (!it.key.startsWith('t:') || !it.templateId) continue;
+      const t = await db.templates.get(it.templateId);
+      if (!t || t.kind !== 'regular') continue;
+      await db.templates.put(applyPermanent(t, weekStart, weekdayOf(date)));
+      const moves = { ...next.moves };
+      delete moves[it.key];
+      next = { ...next, moves };
+    }
+    return next;
+  });
+}
+
+export async function skipItem(db: AppDB, weekStart: LocalDate, today: LocalDate, key: string, skipped: boolean) {
+  await changeWeek(db, weekStart, today, (plan) => setSkipped(plan, key, skipped));
+}
+
+export async function planExtra(
+  db: AppDB,
+  weekStart: LocalDate,
+  today: LocalDate,
+  templateId: string,
+  date: LocalDate,
+  makeId: MakeId = defaultMakeId,
+) {
+  await changeWeek(db, weekStart, today, (plan) => addExtra(plan, { key: `b:${makeId()}`, templateId, date }));
+}
+
+export async function removeExtraItem(db: AppDB, weekStart: LocalDate, today: LocalDate, key: string) {
+  await changeWeek(db, weekStart, today, (plan) => removeExtra(plan, key));
+}
+
+/** Woche zurücksetzen: nur der Plan dieser Woche, nie eingetragene Trainings. */
+export async function resetWeekPlan(db: AppDB, weekStart: LocalDate) {
+  await db.weekPlans.delete(weekStart);
 }
 
 // ---------- Läufe ----------
