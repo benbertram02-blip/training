@@ -14,7 +14,7 @@ import {
   startSession,
 } from '../db/repo';
 import { RUN_PLAN } from '../domain/runPlan';
-import type { Template, WeekPlan } from '../domain/types';
+import type { WeekPlan } from '../domain/types';
 import {
   bonusNeighbourHint,
   canMove,
@@ -23,6 +23,7 @@ import {
   isEmptyWeekPlan,
   isExtraKey,
   legsBeforeRunHints,
+  openSlotFor,
   previewMove,
   type MoveMode,
   type WeekItem,
@@ -46,6 +47,7 @@ import { useBusy, useNow } from '../ui/hooks';
 import { IconArrowRight, IconBack, IconCheck, IconDots, IconInfo, IconPlus, IconSkip, IconTrash } from '../ui/icons';
 import { go, paths } from '../ui/router';
 import { useToast } from '../ui/toast';
+import { LogPicker } from './LogPicker';
 import { itemStatusText, StatusMark } from './WeekStrip';
 
 type SheetState =
@@ -411,7 +413,7 @@ export function WeekScreen({ weekStart: param }: { weekStart: LocalDate | null }
           <LogPicker
             templates={templates}
             date={sheet.date}
-            items={items}
+            slotFor={(t) => openSlotFor(items, t.id)}
             busy={busy}
             onPick={(t, slot) =>
               void run(async () => {
@@ -664,37 +666,5 @@ function ConfirmMove({
         </Button>
       </div>
     </div>
-  );
-}
-
-function LogPicker({
-  templates,
-  date,
-  items,
-  busy,
-  onPick,
-}: {
-  templates: Template[];
-  date: LocalDate;
-  items: readonly WeekItem[];
-  busy: boolean;
-  onPick: (t: Template, slot: WeekItem | null) => void;
-}) {
-  return (
-    <>
-      <p className="px-3 pb-2 text-[14px] text-muted">
-        Für {WEEKDAY_LONG[weekdayOf(date)]}, {formatDateShort(date)}. Danach trägst du die Sätze ein und hakst sie ab.
-      </p>
-      {templates.map((t) => {
-        // Offener Termin dieser Einheit in der Woche? Dann wird er damit erledigt.
-        const slot = items.find((i) => i.templateId === t.id && !i.sessionId && (i.status === 'planned' || i.status === 'skipped')) ?? null;
-        return (
-          <MenuItem key={t.id} onClick={() => onPick(t, slot)} disabled={busy}>
-            {t.name}
-            {slot && <span className="block text-[13px] text-muted">erledigt den Termin am {WEEKDAY_SHORT[weekdayOf(slot.date)]}</span>}
-          </MenuItem>
-        );
-      })}
-    </>
   );
 }

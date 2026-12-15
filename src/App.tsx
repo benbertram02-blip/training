@@ -4,7 +4,8 @@ import { db } from './db/instance';
 import { activeSession } from './db/repo';
 import { MoreScreen } from './screens/MoreScreen';
 import { Onboarding } from './screens/Onboarding';
-import { Placeholder } from './screens/Placeholder';
+import { ExerciseScreen } from './screens/ExerciseScreen';
+import { ProgressScreen } from './screens/ProgressScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { WeekScreen } from './screens/WeekScreen';
 import { SummaryScreen } from './screens/workout/SummaryScreen';
@@ -73,7 +74,10 @@ export function App() {
       screen = <WeekScreen weekStart={route.weekStart} />;
       break;
     case 'progress':
-      screen = <Placeholder title="Fortschritt" text="Verlauf, Diagramme und Countdown kommen im nächsten Schritt." />;
+      screen = <ProgressScreen tab={route.tab} />;
+      break;
+    case 'exercise':
+      screen = <ExerciseScreen key={route.id} id={route.id} />;
       break;
     case 'more':
       screen = <MoreScreen />;

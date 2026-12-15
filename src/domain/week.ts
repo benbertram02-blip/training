@@ -275,6 +275,15 @@ export function previewMove(items: readonly WeekItem[], key: string, toDate: Loc
   });
 }
 
+/** Offener Termin einer Einheit in der Woche – wird beim Nachtragen damit erledigt. */
+export function openSlotFor(items: readonly WeekItem[], templateId: string): WeekItem | null {
+  return (
+    items.find(
+      (i) => i.templateId === templateId && !i.sessionId && !i.key.startsWith('x:') && (i.status === 'planned' || i.status === 'skipped'),
+    ) ?? null
+  );
+}
+
 export function setSkipped(plan: WeekPlan, key: string, skipped: boolean): WeekPlan {
   const rest = plan.skipped.filter((k) => k !== key);
   return { ...plan, skipped: skipped ? [...rest, key] : rest };

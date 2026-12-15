@@ -99,6 +99,8 @@ export function go(path: string, opts: { replace?: boolean } = {}) {
     history.pushState({ d: depth() + 1 }, '', hash);
   }
   window.dispatchEvent(new HashChangeEvent('hashchange'));
+  // Neue Seite beginnt oben (beim Zurückgehen bleibt die Position, die der Browser kennt).
+  window.scrollTo(0, 0);
 }
 
 /** Zurück zur vorigen Seite der App – oder zur angegebenen, wenn es keine gibt (z. B. nach Neustart). */
